@@ -13,6 +13,8 @@ To put it in `/Applications` (run again to update that copy):
 ./bundle.sh --install
 ```
 
+To run the tests:
+
 ```bash
 swift test
 ```
@@ -20,7 +22,12 @@ swift test
 - Boards on Espressif's built-in USB are recognised by MAC without being restarted. Boards behind a USB-UART bridge
   are remembered by adapter; **Identify** reads their MAC.
 - **Choose Project** takes an ESP-IDF project (or its build folder). **Build** runs `idf.py build` with the
-- **Manage…** lists a board's backups with the app each one holds. Name them, restore one, or move one to the\n  Trash. Deleted backups stay readable there until you empty it.\n- **On board** shows the project and version the board runs. The button next to it reads them from the board,\n  which restarts it. Backups, restores and flashes from the app update them too.\n- **Flash File** writes a downloaded full (“merged”) `.bin`, such as a firmware release, after checking that it is
+  installation selected in Espressif's installation manager; then **Flash** writes the result.
+- **Manage…** lists a board's backups with the app each one holds. Name them, restore one, or move one to the
+  Trash. Deleted backups stay readable there until you empty it.
+- **On board** shows the project and version the board runs. The button next to it reads them from the board,
+  which restarts it. Backups, restores and flashes from the app update them too.
+- **Flash File** writes a downloaded full (“merged”) `.bin`, such as a firmware release, after checking that it is
   one and which chip it is for. App-only images are refused.
 - The eraser in the Backups card **erases** the whole flash, taking a backup first if you like.
 - **Drop** a project folder or a `.bin` on a board's page to use it.
@@ -33,7 +40,6 @@ swift test
   crash's backtrace lines. **Copy** takes just the lines shown.
 - A **notification** says when a build, flash, backup or restore is done, if another app is in front. macOS asks
   for permission the first time.
-  installation selected in Espressif's installation manager; then **Flash** writes the result.
 - **Back Up** saves a board's whole flash (settings and any passwords included) under
   `~/Library/Application Support/ESP Bench/Backups/`; **Restore** writes one back to the same board.
   The reading is done by `Scripts/read_flash.py`: `esptool read-flash` can stall on built-in USB, depending on

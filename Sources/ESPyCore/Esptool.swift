@@ -17,9 +17,26 @@ public struct Esptool: Equatable {
             return Esptool(executable: URL(fileURLWithPath: python), prefix: ["-m", "esptool"])
         }
         for path in ["/opt/homebrew/bin/esptool", "/usr/local/bin/esptool"] where manager.isExecutableFile(atPath: path) {
-            return Esptool(executable: URL(fileURLWithPath: path))
+            return standalone(at: path)
         }
         return nil
+    }
+
+    /// Homebrew and pip install `esptool` as a Python script. Running that Python instead means our own reading
+    /// script works with it too. A self-contained esptool is run as it is.
+    static func standalone(at path: String) -> Esptool {
+        if let file = FileHandle(forReadingAtPath: path) {
+            defer { try? file.close() }
+            if let start = try? file.read(upToCount: 1024),
+               let line = String(decoding: start, as: UTF8.self).split(separator: "\n").first, line.hasPrefix("#!") {
+                let python = line.dropFirst(2).trimmingCharacters(in: .whitespaces)
+                if URL(fileURLWithPath: python).lastPathComponent.hasPrefix("python"),
+                   FileManager.default.isExecutableFile(atPath: python) {
+                    return Esptool(executable: URL(fileURLWithPath: python), prefix: ["-m", "esptool"])
+                }
+            }
+        }
+        return Esptool(executable: URL(fileURLWithPath: path))
     }
 }
 

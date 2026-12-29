@@ -3,7 +3,8 @@
 set -eu
 cd "$(dirname "$0")"
 
-swift build -c release
+# SWIFT_BUILD_FLAGS is for packagers, such as --disable-sandbox inside Homebrew's own sandbox.
+swift build -c release ${SWIFT_BUILD_FLAGS:-}
 app="ESPy.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
@@ -19,7 +20,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key><string>local.espy</string>
     <key>CFBundleName</key><string>ESPy</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.2</string>
+    <key>CFBundleShortVersionString</key><string>0.2.1</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>

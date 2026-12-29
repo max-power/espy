@@ -365,7 +365,7 @@ final class AppModel {
     func readFirmware(_ device: Device, baud: Int) {
         guard let script = Bundle.main.url(forResource: "read_flash", withExtension: "py"),
               esptool?.prefix.first == "-m" else {
-            errorMessage = "Reading the firmware needs the Python that comes with ESP-IDF."
+            errorMessage = "Reading the firmware needs esptool from ESP-IDF or Homebrew."
             return
         }
         let parts = FileManager.default.temporaryDirectory.appendingPathComponent("firmware-\(UUID().uuidString).bin")
@@ -653,7 +653,7 @@ final class AppModel {
     }
 
     /// Asks the chip for its MAC and type. This restarts the board.
-    /// Reads the chip and, with ESP-IDF's Python, the firmware too. Restarts the board.
+    /// Reads the chip and, when esptool's Python is at hand, the firmware too. Restarts the board.
     func identify(_ device: Device, baud: Int) {
         if Bundle.main.url(forResource: "read_flash", withExtension: "py") != nil, esptool?.prefix.first == "-m" {
             readFirmware(device, baud: baud)

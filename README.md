@@ -8,7 +8,7 @@ serial log. Flashing is done by Espressif's `esptool`, taken from your ESP-IDF i
 ## Requirements
 
 - macOS 14 or later
-- Xcode 26 or later, or its command line tools, to build the app
+- Xcode 26 or later to build the app. The command line tools alone are not enough.
 - ESP-IDF, installed with Espressif's installation manager, to build firmware. Flashing and backups use its
   `esptool`, or one installed with Homebrew.
 

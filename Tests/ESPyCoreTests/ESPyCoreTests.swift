@@ -137,6 +137,27 @@ final class ESPyCoreTests: XCTestCase {
         XCTAssertNil(Esptool.progress(forLine: "Read 16777216 bytes"))
     }
 
+    func testInstalledEsptoolScriptRunsThroughItsPython() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("esptool-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func program(_ name: String, _ text: String) throws -> String {
+            let url = folder.appendingPathComponent(name)
+            try Data(text.utf8).write(to: url)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+            return url.path
+        }
+        let python = try program("python", "")
+        let script = try program("esptool", "#!\(python)\nimport esptool\n")
+        XCTAssertEqual(Esptool.standalone(at: script),
+                       Esptool(executable: URL(fileURLWithPath: python), prefix: ["-m", "esptool"]))
+        // A shell wrapper, a missing Python and a binary are all run as they are.
+        for (name, text) in [("wrapper", "#!/bin/sh\n"), ("gone", "#!\(folder.path)/no/python\n"), ("binary", "\u{0}\u{1}")] {
+            let path = try program(name, text)
+            XCTAssertEqual(Esptool.standalone(at: path), Esptool(executable: URL(fileURLWithPath: path)), name)
+        }
+    }
+
     func testSelectedIDFInstallationIsFound() throws {
         let json = #"""
         {"idfSelectedId": "b", "idfInstalled": [

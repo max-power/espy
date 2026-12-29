@@ -120,6 +120,13 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual(["one", "two", "three"].map { store[$0].nickname }, ["One", "Two", "Three"])
     }
 
+    func testSetupTextSurvivesSpacesInThePath() {
+        XCTAssertEqual(AgentSetup.connect(server: "/Applications/ESPy.app/Contents/MacOS/espy-mcp"),
+                       "claude mcp add --scope user espy -- /Applications/ESPy.app/Contents/MacOS/espy-mcp")
+        XCTAssertTrue(AgentSetup.connect(server: "/My Apps/espy-mcp").hasSuffix("-- '/My Apps/espy-mcp'"))
+        XCTAssertTrue(AgentSetup.settings(server: "/My Apps/espy-mcp").contains("\"/My Apps/espy-mcp\""))
+    }
+
     func testSpeaksTheProtocol() throws {
         let server = MCPServer(tools: tools([]))
         func ask(_ line: String) -> [String: Any]? {

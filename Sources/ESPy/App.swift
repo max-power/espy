@@ -14,6 +14,7 @@ struct ESPyApp: App {
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
             CommandGroup(replacing: .appInfo) { AboutButton() }
+            CommandGroup(replacing: .help) { AgentHelpButton() }
         }
 
         Window("About ESPy", id: "about") {
@@ -24,5 +25,9 @@ struct ESPyApp: App {
         .windowResizability(.contentSize)
         // Only the menu item above opens it.
         .commandsRemoved()
+
+        Window("Coding Agents", id: "agents") { AgentHelpView() }
+            .windowResizability(.contentSize)
+            .commandsRemoved()
     }
 }

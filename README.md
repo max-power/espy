@@ -53,20 +53,62 @@ swift test
 
 ## Coding agents
 
-The app includes an MCP server, so an agent such as Claude Code can work with your boards. To add it to Claude Code:
+The app includes an MCP server, so an agent such as Claude Code can work with your boards. Put ESPy in `/Applications` first (`./bundle.sh --install`).
+
+The same steps are in the app under **Help → Connecting Coding Agents**.
+
+### Connect
+
+For Claude Code, in all your projects:
 
 ```bash
 claude mcp add --scope user espy -- /Applications/ESPy.app/Contents/MacOS/espy-mcp
 ```
 
-It offers four tools:
+Check that it says "Connected", then start a new session:
+
+```bash
+claude mcp get espy
+```
+
+Other MCP clients usually take this in their settings file:
+
+```json
+{
+  "mcpServers": {
+    "espy": { "command": "/Applications/ESPy.app/Contents/MacOS/espy-mcp" }
+  }
+}
+```
+
+To have an agent flash through ESPy rather than on its own, say so in your project's instructions, such as `CLAUDE.md`:
+
+```text
+Flash boards with the espy MCP server, not with idf.py flash. Check the result with its read_log.
+```
+
+### Disconnect
+
+For Claude Code:
+
+```bash
+claude mcp remove espy -s user
+```
+
+In other clients, delete the `espy` entry and restart the client. A session that is already open may keep the server until it ends.
+
+Disconnecting takes ESPy's tools away, but an agent with a terminal can still run `idf.py` or `esptool` itself.
+
+You don't need to disconnect to use a board yourself: ESPy's serial monitor pauses while an agent uses it and reconnects afterwards. If ESPy keeps saying an agent is using a board, end that agent's session. Don't do that during a flash, which would leave the board half written.
+
+### What an agent can do
 
 - **list_boards:** names, MAC addresses, ports, what each board runs and its backups
 - **read_log:** the serial output, optionally after a restart, with crashes decoded
 - **flash:** writes a built project, after backing up a board that has no backup or runs something else. It refuses to replace another project until told which one.
 - **back_up:** saves the whole flash
 
-It cannot erase or restore, and it does not build; agents use `idf.py build` for that. ESPy's serial monitor pauses while an agent uses a board.
+It cannot erase or restore, and it does not build; agents use `idf.py build` for that.
 
 ## License
 

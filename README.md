@@ -12,7 +12,20 @@ serial log. Flashing is done by Espressif's `esptool`, taken from your ESP-IDF i
 - ESP-IDF, installed with Espressif's installation manager, to build firmware. Flashing and backups use its
   `esptool`, or one installed with Homebrew.
 
-## Build and install
+## Install with Homebrew
+
+```bash
+brew install max-power/tap/espy
+```
+
+This builds ESPy from source and installs `esptool` with it. Then put the app in `/Applications` (run the same
+again after an upgrade):
+
+```bash
+ditto "$(brew --prefix espy)/ESPy.app" /Applications/ESPy.app
+```
+
+## Build from source
 
 ```bash
 ./bundle.sh && open "ESPy.app"

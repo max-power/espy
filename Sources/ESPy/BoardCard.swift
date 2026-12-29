@@ -1,0 +1,140 @@
+import ESPyCore
+import SwiftUI
+
+/// The board itself: its picture and what is known about it.
+struct BoardCard: View {
+    @Environment(AppModel.self) private var model
+    let device: Device
+    @AppStorage("baud") private var baud = 460_800
+    @State private var choosing = false
+
+    private var record: BoardRecord { model.record(device) }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 18) {
+            Button { choosing = true } label: { picture }
+                .buttonStyle(.plain)
+                .help("Change the picture")
+                .popover(isPresented: $choosing, arrowEdge: .bottom) { chooser }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Text(record.hardware?.chip ?? device.kind).font(.headline)
+                    if let revision = record.hardware?.revision {
+                        Text("rev \(revision)")
+                            .font(.caption2.monospaced())
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(.quaternary, in: Capsule())
+                    }
+                    Spacer()
+                    IconButton(title: "Read the chip and firmware from the board. Restarts it.",
+                               systemImage: "arrow.clockwise") {
+                        model.readFirmware(device, baud: baud)
+                    }
+                    .disabled(model.isBusy(device))
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .topLeading)],
+                          alignment: .leading, spacing: 10) {
+                    ForEach(facts, id: \.label) { fact in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(fact.label).font(.caption).foregroundStyle(.secondary)
+                            Text(fact.value).font(.callout).lineLimit(1).textSelection(.enabled)
+                        }
+                        .help(fact.help)
+                    }
+                }
+                if record.hardware?.chip == nil {
+                    Text("Press the arrow to read the chip from the board.")
+                        .font(.caption).foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .card()
+    }
+
+    private struct Fact {
+        let label: String
+        let value: String
+        var help = ""
+    }
+
+    private var facts: [Fact] {
+        var facts = [firmware]
+        if let found = record.firmware {
+            facts.append(Fact(label: "Built", value: found.built, help: found.built))
+            facts.append(Fact(label: "ESP-IDF", value: found.idfVersion))
+        }
+        let hardware = record.hardware
+        let optional = [("Flash", hardware?.flash), ("PSRAM", hardware?.psram), ("Clock", hardware?.clock),
+                        ("Cores", hardware?.cores), ("Wireless", hardware?.wireless)]
+        facts += optional.compactMap { label, value in value.map { Fact(label: label, value: $0, help: $0) } }
+        if let flashed = record.lastFlashed {
+            facts.append(Fact(label: "Last flashed", value: flashed.formatted(date: .abbreviated, time: .shortened)))
+        }
+        return facts
+    }
+
+    private var firmware: Fact {
+        if let erased = record.erased {
+            return Fact(label: "Firmware", value: "None, erased",
+                        help: "Erased " + erased.formatted(date: .abbreviated, time: .shortened))
+        }
+        guard let found = record.firmware, let seen = record.firmwareSeen else {
+            return Fact(label: "Firmware", value: "Not read yet")
+        }
+        return Fact(label: "Firmware", value: "\(found.project) \(found.version)",
+                    help: "\(found.project) \(found.version), seen " + seen.formatted(date: .abbreviated, time: .shortened))
+    }
+
+    @ViewBuilder
+    private var picture: some View {
+        if let photo = model.photo(device) {
+            Image(nsImage: photo)
+                .resizable().scaledToFit()
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .frame(width: BoardDrawing.size.width, height: BoardDrawing.size.height)
+                .contentShape(Rectangle())
+        } else {
+            drawing(record.shape ?? .devKit).contentShape(Rectangle())
+        }
+    }
+
+    private func drawing(_ shape: BoardShape) -> BoardDrawing {
+        BoardDrawing(shape: shape,
+                     screen: record.erased == nil ? record.firmware?.project ?? "ESPy" : "",
+                     chip: record.hardware?.chip ?? "ESP32")
+    }
+
+    private var chooser: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                ForEach(BoardShape.allCases, id: \.self) { shape in
+                    let selected = model.photo(device) == nil && (record.shape ?? .devKit) == shape
+                    Button { model.setShape(shape, for: device) } label: {
+                        VStack(spacing: 4) {
+                            drawing(shape)
+                                .scaleEffect(0.6)
+                                .frame(width: BoardDrawing.size.width * 0.6, height: BoardDrawing.size.height * 0.6)
+                            Text(shape.title).font(.caption)
+                        }
+                        .padding(8)
+                        .background(selected ? Color.accentColor.opacity(0.14) : .clear,
+                                    in: RoundedRectangle(cornerRadius: 8))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack {
+                Button("Choose Photo…") {
+                    choosing = false
+                    model.choosePhoto(for: device)
+                }
+                if model.photo(device) != nil {
+                    Button("Remove Photo") { model.removePhoto(for: device) }
+                }
+            }
+            Text("Or drop a picture on the window.").font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(14)
+    }
+}

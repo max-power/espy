@@ -14,6 +14,7 @@ struct DeviceView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     VStack(spacing: 14) {
+                        BoardCard(device: device)
                         FlashView(device: device)
                         BackupView(device: device)
                         if let operation = model.operations[device.id] {
@@ -50,7 +51,7 @@ struct DeviceView: View {
                 Button { model.identify(device) } label: {
                     Label("Identify", systemImage: "cpu").labelStyle(.titleAndIcon)
                 }
-                .help("Read the chip type and MAC. Restarts the board.")
+                .help("Read the chip, flash size and MAC. Restarts the board.")
                 .disabled(model.isBusy(device))
                 Button { model.restart(device) } label: {
                     Label("Restart", systemImage: "arrow.clockwise").labelStyle(.titleAndIcon)
@@ -283,14 +284,6 @@ struct FlashView: View {
                     .lineLimit(1).truncationMode(.middle)
                     .help(plan.buildFolder.path)
             }
-            HStack(spacing: 2) {
-                Label(onBoard, systemImage: "memorychip").font(.caption).foregroundStyle(.secondary)
-                    .help(onBoardDetails)
-                IconButton(title: "Read the firmware from the board. Restarts it.", systemImage: "arrow.clockwise") {
-                    model.readFirmware(device, baud: baud)
-                }
-                .disabled(model.isBusy(device))
-            }
         }
     }
 
@@ -303,21 +296,6 @@ struct FlashView: View {
         let size = ByteCountFormatter.string(fromByteCount: Int64(plan.totalSize), countStyle: .file)
         let built = plan.built.map { " · built \($0.formatted(date: .abbreviated, time: .shortened))" } ?? ""
         return "\(plan.segments.count) files, \(size)\(built)"
-    }
-
-    private var onBoard: String {
-        let record = model.record(device)
-        if let erased = record.erased {
-            return "On board: nothing, erased " + erased.formatted(date: .abbreviated, time: .shortened)
-        }
-        guard let firmware = record.firmware, let seen = record.firmwareSeen else { return "On board: not read yet" }
-        return "On board: \(firmware.project) \(firmware.version) · seen "
-            + seen.formatted(date: .abbreviated, time: .shortened)
-    }
-
-    private var onBoardDetails: String {
-        guard let firmware = model.record(device).firmware else { return "" }
-        return "Built \(firmware.built) with ESP-IDF \(firmware.idfVersion)"
     }
 
     /// The project the board ran when it was last seen.

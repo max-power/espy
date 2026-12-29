@@ -173,6 +173,7 @@ final class AppModel {
         if found != devices {
             devices = found
             found.forEach(recallFirmware)
+            found.forEach(recallFlashSize)
         }
         if selectedDevice == nil, let first = devices.first { selection = first.id }
 
@@ -245,8 +246,13 @@ final class AppModel {
     /// A project folder or a .bin dropped on a board's page.
     func drop(_ urls: [URL], on device: Device) -> Bool {
         guard urls.count == 1, let url = urls.first, url.isFileURL else {
-            errorMessage = "Drop one project folder or one .bin file."
+            errorMessage = "Drop one project folder, .bin file or picture."
             return false
+        }
+        // A picture does not touch the board, so it is welcome while the board is busy.
+        if UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true {
+            setPhoto(url, for: device)
+            return true
         }
         guard !isBusy(device) else {
             errorMessage = "Wait until the board is done."
@@ -257,7 +263,7 @@ final class AppModel {
         } else if url.pathExtension.lowercased() == "bin" {
             offer(url, to: device)
         } else {
-            errorMessage = "Drop a project folder or a .bin file."
+            errorMessage = "Drop a project folder, a .bin file or a picture."
         }
         return true
     }
@@ -279,6 +285,65 @@ final class AppModel {
               record.lastFlashed.map({ $0 < backup.date }) ?? true,
               let firmware = Firmware.inFlash(at: backup.url) else { return }
         setFirmware(firmware, seen: backup.date, for: device)
+    }
+
+    /// A backup of the whole flash also says how large the flash is.
+    private func recallFlashSize(_ device: Device) {
+        var record = record(device)
+        guard record.hardware?.flash == nil, let backup = backups.list(for: device.id).first,
+              let bytes = (try? backup.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
+              let size = Hardware.flashSize(ofBackup: bytes) else { return }
+        var hardware = record.hardware ?? Hardware()
+        hardware.flash = size
+        record.hardware = hardware
+        store[device.id] = record
+    }
+
+    // MARK: Picture
+
+    private let photos = BoardPhotos()
+    /// Bumped when a photo changes, so that views load it again.
+    private var photoRevision = 0
+
+    func photo(_ device: Device) -> NSImage? {
+        _ = photoRevision
+        return photos.photo(for: device.id).flatMap { NSImage(contentsOf: $0) }
+    }
+
+    func setShape(_ shape: BoardShape, for device: Device) {
+        removePhoto(for: device)
+        var record = record(device)
+        record.shape = shape
+        store[device.id] = record
+    }
+
+    func choosePhoto(for device: Device) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.message = "Choose a picture of this board"
+        if panel.runModal() == .OK, let url = panel.url { setPhoto(url, for: device) }
+    }
+
+    func setPhoto(_ url: URL, for device: Device) {
+        guard NSImage(contentsOf: url) != nil else {
+            errorMessage = "\(url.lastPathComponent) is not a picture ESPy can show."
+            return
+        }
+        do {
+            try photos.set(url, for: device.id)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        photoRevision += 1
+    }
+
+    func removePhoto(for device: Device) {
+        do {
+            try photos.remove(for: device.id)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        photoRevision += 1
     }
 
     /// Reads which app the board runs. This restarts the board.
@@ -575,7 +640,7 @@ final class AppModel {
     /// Asks the chip for its MAC and type. This restarts the board.
     func identify(_ device: Device) {
         runEsptool(on: device, title: "Identifying",
-                   arguments: ["--port", device.port, "read-mac"])
+                   arguments: ["--port", device.port, "flash-id"])
     }
 
     func restart(_ device: Device) {
@@ -621,8 +686,18 @@ final class AppModel {
                 operation.progress = value
             } else {
                 operation.output.append(line)
+                self.note(line, about: device)
             }
         }
+    }
+
+    /// Keeps what esptool mentions about the hardware in passing.
+    private func note(_ line: String, about device: Device) {
+        var record = record(device)
+        var hardware = record.hardware ?? Hardware()
+        guard hardware.read(line) else { return }
+        record.hardware = hardware
+        store[device.id] = record
     }
 
     private func start(_ run: CommandRun, _ operation: Operation, on device: Device, job: Job? = nil,

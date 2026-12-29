@@ -130,11 +130,17 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit("Cancelled."))
     name, baud, output = sys.argv[1], int(sys.argv[2]), sys.argv[3]
     esp = detect_chip(name)
+    # ESPy shows these; esptool's command line prints the same two lines.
+    print(f"Chip type:          {esp.get_chip_description()}")
+    print(f"Features:           {', '.join(esp.get_chip_features())}")
     esp = run_stub(esp)
     if baud > 115200:
         esp.change_baud(baud)
     attach_flash(esp)
     try:
+        flash_size = detect_flash_size(esp)
+        if flash_size:
+            print(f"Detected flash size: {flash_size}")
         if sys.argv[4:] == ["--firmware"]:
             _set_flash_parameters(esp)
             with open(output, "wb") as file:
@@ -143,7 +149,7 @@ def main():
         if len(sys.argv) > 4:
             address, size = int(sys.argv[4], 0), int(sys.argv[5], 0)
         else:
-            text = detect_flash_size(esp)
+            text = flash_size
             if not text:
                 raise RuntimeError("Could not tell how large the flash is.")
             address, size = 0, int(text[:-2]) * (1 << 20 if text.endswith("MB") else 1 << 10)

@@ -11,6 +11,9 @@ public struct BoardRecord: Codable, Equatable {
     public var firmwareSeen: Date?
     /// When the whole flash was erased, if nothing was put on it since.
     public var erased: Date?
+    public var hardware: Hardware?
+    /// The drawing chosen for this board.
+    public var shape: BoardShape?
 
     public init() {}
 

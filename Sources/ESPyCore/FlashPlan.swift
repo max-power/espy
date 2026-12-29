@@ -56,7 +56,7 @@ public struct FlashPlan: Equatable {
             throw FlashError("Could not read flasher_args.json: \(error.localizedDescription)")
         }
         if args.app?.encrypted == "true" || args.bootloader?.encrypted == "true" {
-            throw FlashError("This build uses flash encryption, which ESP Bench does not handle. Use idf.py.")
+            throw FlashError("This build uses flash encryption, which ESPy does not handle. Use idf.py.")
         }
 
         var built: Date?

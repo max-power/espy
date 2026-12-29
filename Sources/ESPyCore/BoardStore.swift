@@ -33,7 +33,7 @@ public struct BoardStore {
 
     public static var defaultURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("ESP Bench/boards.json")
+            .appendingPathComponent("ESPy/boards.json")
     }
 
     public subscript(id: String) -> BoardRecord {

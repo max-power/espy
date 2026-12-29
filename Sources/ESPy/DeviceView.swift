@@ -1,4 +1,4 @@
-import BenchCore
+import ESPyCore
 import SwiftUI
 
 struct DeviceView: View {

@@ -1,7 +1,7 @@
 import XCTest
-@testable import BenchCore
+@testable import ESPyCore
 
-final class BenchCoreTests: XCTestCase {
+final class ESPyCoreTests: XCTestCase {
     private var folder: URL!
 
     override func setUpWithError() throws {

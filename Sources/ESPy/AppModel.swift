@@ -1,5 +1,5 @@
 import AppKit
-import BenchCore
+import ESPyCore
 import Observation
 import UniformTypeIdentifiers
 
@@ -159,8 +159,8 @@ final class AppModel {
     func refresh() {
         var found = DeviceScanner.scan()
         #if DEBUG
-        // For trying the interface without hardware: ESPBENCH_FAKE_PORT=/dev/ttys012
-        if let port = ProcessInfo.processInfo.environment["ESPBENCH_FAKE_PORT"] {
+        // For trying the interface without hardware: ESPY_FAKE_PORT=/dev/ttys012
+        if let port = ProcessInfo.processInfo.environment["ESPY_FAKE_PORT"] {
             found.append(Device(port: port, vendorID: Device.espressifVendorID, productID: 0x1001,
                                 usbSerial: "00:00:00:00:00:00", productName: "Fake board"))
         }
@@ -669,7 +669,7 @@ final class AppModel {
 
     private func isFake(_ device: Device) -> Bool {
         #if DEBUG
-        return device.port == ProcessInfo.processInfo.environment["ESPBENCH_FAKE_PORT"]
+        return device.port == ProcessInfo.processInfo.environment["ESPY_FAKE_PORT"]
         #else
         return false
         #endif

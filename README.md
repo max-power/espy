@@ -1,10 +1,10 @@
-# ESP Bench
+# ESPy
 
 A small Mac app for ESP32 boards: see what is plugged in, name each board, flash an ESP-IDF build and read its
 serial log. Flashing is done by Espressif's `esptool`, taken from your ESP-IDF installation.
 
 ```bash
-./bundle.sh && open "ESP Bench.app"
+./bundle.sh && open "ESPy.app"
 ```
 
 To put it in `/Applications` (run again to update that copy):
@@ -41,10 +41,10 @@ swift test
 - A **notification** says when a build, flash, backup or restore is done, if another app is in front. macOS asks
   for permission the first time.
 - **Back Up** saves a board's whole flash (settings and any passwords included) under
-  `~/Library/Application Support/ESP Bench/Backups/`; **Restore** writes one back to the same board.
+  `~/Library/Application Support/ESPy/Backups/`; **Restore** writes one back to the same board.
   The reading is done by `Scripts/read_flash.py`: `esptool read-flash` can stall on built-in USB, depending on
   what is in the flash.
-- Board names and last-flashed projects are in `~/Library/Application Support/ESP Bench/boards.json`.
+- Board names and last-flashed projects are in `~/Library/Application Support/ESPy/boards.json`.
 - Flash encryption is not supported.
 - The icon is drawn by `Icon/make-icon.swift`; run `swift Icon/make-icon.swift` after changing it.
   `bundle.sh` also sets it as a custom Finder icon, so macOS does not put it on a grey tile.

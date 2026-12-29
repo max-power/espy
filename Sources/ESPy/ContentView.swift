@@ -1,4 +1,4 @@
-import BenchCore
+import ESPyCore
 import SwiftUI
 
 struct ContentView: View {
@@ -42,7 +42,7 @@ struct ContentView: View {
                                        description: Text("Plug in an ESP32 with a USB data cable."))
             }
         }
-        .alert("ESP Bench", isPresented: Binding(
+        .alert("ESPy", isPresented: Binding(
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } })
         ) {

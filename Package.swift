@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "ESPBench",
+    name: "ESPy",
     platforms: [.macOS(.v14)],
     targets: [
-        .target(name: "BenchCore"),
-        .executableTarget(name: "ESPBench", dependencies: ["BenchCore"]),
-        .testTarget(name: "BenchCoreTests", dependencies: ["BenchCore"]),
+        .target(name: "ESPyCore"),
+        .executableTarget(name: "ESPy", dependencies: ["ESPyCore"]),
+        .testTarget(name: "ESPyCoreTests", dependencies: ["ESPyCore"]),
     ]
 )

@@ -21,7 +21,7 @@ public struct BackupStore {
 
     public static var defaultRoot: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("ESP Bench/Backups")
+            .appendingPathComponent("ESPy/Backups")
     }
 
     public func folder(for boardID: String) -> URL {

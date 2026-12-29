@@ -134,7 +134,7 @@ struct DeviceView: View {
             let backups = model.backupList(device)
             // A button and a list, not a menu: macOS would not put a menu's name under its icon.
             Button { listingBackups = true } label: {
-                Label("Restore", systemImage: "arrow.counterclockwise")
+                Label("Restore", systemImage: Backup.restoreSymbol)
             }
             .help(backups.isEmpty ? "There is no backup of this board yet" : "Write a backup back to the board")
             .disabled(model.isBusy(device) || backups.isEmpty)

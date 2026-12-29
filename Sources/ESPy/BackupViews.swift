@@ -2,6 +2,12 @@ import ESPyCore
 import SwiftUI
 
 extension Backup {
+    /// The icon on the Restore buttons. macOS 14 does not have the newer one.
+    static var restoreSymbol: String {
+        if #available(macOS 15.0, *) { "clock.arrow.trianglehead.counterclockwise.rotate.90" }
+        else { "clock.arrow.circlepath" }
+    }
+
     var summary: String {
         let size = ByteCountFormatter.string(fromByteCount: Int64(self.size), countStyle: .memory)
         return "\(date.formatted(date: .abbreviated, time: .shortened)) · \(size)"
@@ -140,7 +146,7 @@ private struct BackupRow: View {
                     .help(details)
             }
             Spacer(minLength: 0)
-            IconButton(title: "Restore…", systemImage: "arrow.counterclockwise", action: restore)
+            IconButton(title: "Restore…", systemImage: Backup.restoreSymbol, action: restore)
                 .disabled(model.isBusy(device))
             IconButton(title: "Move to Trash", systemImage: "trash", destructive: true, action: delete)
                 .disabled(model.isBusy(device))

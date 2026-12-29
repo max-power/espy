@@ -35,12 +35,19 @@ struct ContentView: View {
                 ToolbarItem { sidebarButton }
             }
         } detail: {
-            if let device = model.selectedDevice {
-                DeviceView(device: device).id(device.id)
-            } else {
-                ContentUnavailableView("No board connected", systemImage: "cable.connector",
-                                       description: Text("Plug in an ESP32 with a USB data cable."))
+            // The header is set up here, so that it is the same with and without a board.
+            Group {
+                if let device = model.selectedDevice {
+                    DeviceView(device: device).id(device.id)
+                } else {
+                    ContentUnavailableView("No board connected", systemImage: "cable.connector",
+                                           description: Text("Plug in an ESP32 with a USB data cable."))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
+            .overlay { headerBackground }
+            // The toolbar's own background starts a few points left of the sidebar divider.
+            .toolbarBackground(.hidden, for: .windowToolbar)
         }
         .alert("ESPy", isPresented: Binding(
             get: { model.errorMessage != nil },
@@ -50,6 +57,18 @@ struct ContentView: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
+    }
+
+    /// An opaque strip behind the title bar, so that the page does not show through it when scrolled.
+    /// It is as wide as the detail column, so it lines up with the sidebar divider.
+    private var headerBackground: some View {
+        GeometryReader { proxy in
+            Color(nsColor: .windowBackgroundColor)
+                .frame(height: proxy.safeAreaInsets.top)
+                .overlay(alignment: .bottom) { Divider() }
+                .offset(y: -proxy.safeAreaInsets.top)
+        }
+        .allowsHitTesting(false)
     }
 
     private var sidebarButton: some View {

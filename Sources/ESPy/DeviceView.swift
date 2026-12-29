@@ -29,7 +29,6 @@ struct DeviceView: View {
                 .padding(16)
             }
         }
-        .overlay { headerBackground }
         .dropDestination(for: URL.self) { urls, _ in model.drop(urls, on: device) } isTargeted: { dropping = $0 }
         .overlay {
             if dropping {
@@ -39,8 +38,6 @@ struct DeviceView: View {
                     .allowsHitTesting(false)
             }
         }
-        // The toolbar's own background starts a few points left of the sidebar divider.
-        .toolbarBackground(.hidden, for: .windowToolbar)
         .toolbar {
             ToolbarItem(placement: .navigation) { title }
             // Keeps the buttons at the right edge.
@@ -67,18 +64,6 @@ struct DeviceView: View {
                     .sharedBackgroundVisibility(.hidden)
             }
         }
-    }
-
-    /// An opaque strip behind the title bar, so that the page does not show through it when scrolled.
-    /// It is as wide as this column, so it lines up with the sidebar divider.
-    private var headerBackground: some View {
-        GeometryReader { proxy in
-            Color(nsColor: .windowBackgroundColor)
-                .frame(height: proxy.safeAreaInsets.top)
-                .overlay(alignment: .bottom) { Divider() }
-                .offset(y: -proxy.safeAreaInsets.top)
-        }
-        .allowsHitTesting(false)
     }
 
     /// The board's name above its address. Plain text, so that it cannot shift when clicked;

@@ -97,31 +97,11 @@ struct DeviceView: View {
             } else {
                 ToolbarItem { Spacer() }
             }
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button { model.restart(device) } label: {
-                    Label("Restart", systemImage: "arrow.clockwise").labelStyle(UnderIconLabelStyle())
-                }
-                .help("Restart the board")
-                .disabled(model.isBusy(device))
-                Button { model.backUp(device, baud: baud) } label: {
-                    Label("Back Up", systemImage: "arrow.down.doc").labelStyle(UnderIconLabelStyle())
-                }
-                .help("Save the whole flash to a file. Restarts the board.")
-                .disabled(model.isBusy(device))
-                let backups = model.backupList(device)
-                // A button and a list, not a menu: macOS would not put a menu's name under its icon.
-                Button { listingBackups = true } label: {
-                    Label("Restore", systemImage: "arrow.counterclockwise").labelStyle(UnderIconLabelStyle())
-                }
-                .help(backups.isEmpty ? "There is no backup of this board yet" : "Write a backup back to the board")
-                .disabled(model.isBusy(device) || backups.isEmpty)
-                .popover(isPresented: $listingBackups, arrowEdge: .bottom) { backupChoice(backups) }
-                Button { model.askToBuildAndFlash(device) } label: {
-                    Label("Build & Flash…", systemImage: "bolt.fill").labelStyle(UnderIconLabelStyle())
-                }
-                .help(model.project(device) == nil ? "Choose a project first"
-                      : "Build, then flash if the build succeeds")
-                .disabled(model.isBusy(device) || model.project(device) == nil)
+            if #available(macOS 26.0, *) {
+                ToolbarItemGroup(placement: .primaryAction) { actions }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItemGroup(placement: .primaryAction) { actions }
             }
             // An empty item, so that the buttons end where the cards do.
             if #available(macOS 26.0, *) {
@@ -129,6 +109,37 @@ struct DeviceView: View {
                     .sharedBackgroundVisibility(.hidden)
             }
         }
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        Group {
+            Button { model.restart(device) } label: {
+                Label("Restart", systemImage: "arrow.clockwise")
+            }
+            .help("Restart the board")
+            .disabled(model.isBusy(device))
+            Button { model.backUp(device, baud: baud) } label: {
+                Label("Back Up", systemImage: "arrow.down.doc")
+            }
+            .help("Save the whole flash to a file. Restarts the board.")
+            .disabled(model.isBusy(device))
+            let backups = model.backupList(device)
+            // A button and a list, not a menu: macOS would not put a menu's name under its icon.
+            Button { listingBackups = true } label: {
+                Label("Restore", systemImage: "arrow.counterclockwise")
+            }
+            .help(backups.isEmpty ? "There is no backup of this board yet" : "Write a backup back to the board")
+            .disabled(model.isBusy(device) || backups.isEmpty)
+            .popover(isPresented: $listingBackups, arrowEdge: .bottom) { backupChoice(backups) }
+            Button { model.askToBuildAndFlash(device) } label: {
+                Label("Build & Flash…", systemImage: "bolt.fill")
+            }
+            .help(model.project(device) == nil ? "Choose a project first"
+                  : "Build, then flash if the build succeeds")
+            .disabled(model.isBusy(device) || model.project(device) == nil)
+        }
+        .buttonStyle(HeaderButtonStyle())
     }
 
     /// The board's name above its address. Plain text, so that it cannot shift when clicked;
@@ -188,34 +199,20 @@ struct FlashView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "shippingbox.fill")
-                    .font(.title2)
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 42, height: 42)
-                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-                details
-            }
+        VStack(alignment: .leading, spacing: 10) {
+            header
             Divider()
             // Two rows when the window is too narrow for one.
             ViewThatFits(in: .horizontal) {
-                HStack {
-                    chooseButton
-                    Spacer()
-                    baudPicker
-                    actionButtons
+                HStack(spacing: 8) {
+                    details
+                    controls
                 }
-                VStack(alignment: .trailing) {
-                    HStack {
-                        chooseButton
-                        Spacer()
-                        baudPicker
-                    }
-                    HStack { actionButtons }
+                VStack(alignment: .trailing, spacing: 10) {
+                    details
+                    HStack(spacing: 8) { controls }
                 }
             }
-            .disabled(model.isBusy(device))
         }
         .card()
         .confirmationDialog(
@@ -252,18 +249,43 @@ struct FlashView: View {
         }
     }
 
-    private var chooseButton: some View {
-        HStack {
-            Button { model.chooseBuildFolder(for: device) } label: {
-                Label("Choose Project…", systemImage: "folder")
+    /// The same header as the other cards: what it is, and its buttons.
+    private var header: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "shippingbox").font(.title3).foregroundStyle(.secondary)
+            Text(title).font(.headline).lineLimit(1)
+            if case .success(let plan) = plan {
+                Text(plan.chip).font(.caption).foregroundStyle(.secondary)
             }
-            .help("Or drop the project folder on this window")
-            Button { model.chooseFirmwareFile(for: device) } label: {
-                Label("Flash File…", systemImage: "doc.badge.arrow.up")
-            }
-            .help("Flash a downloaded full or merged .bin. Or drop it on this window.")
+            Spacer()
+            IconButton(title: "Choose Project… (or drop the folder on the window)",
+                       systemImage: "folder.badge.plus") { model.chooseBuildFolder(for: device) }
+                .disabled(model.isBusy(device))
+            IconButton(title: "Flash a downloaded .bin file… (or drop it on the window)",
+                       systemImage: "doc.badge.arrow.up") { model.chooseFirmwareFile(for: device) }
+                .disabled(model.isBusy(device))
         }
-        .fixedSize()
+    }
+
+    private var title: String {
+        if case .success(let plan) = plan { return plan.project }
+        return model.project(device)?.folder.lastPathComponent ?? "Project"
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        Group {
+            baudPicker
+            if model.project(device) == nil {
+                Button { model.chooseBuildFolder(for: device) } label: {
+                    Label("Choose Project…", systemImage: "folder")
+                }
+                .fixedSize()
+            } else {
+                actionButtons
+            }
+        }
+        .disabled(model.isBusy(device))
     }
 
     private var offered: FirmwareFile? {
@@ -309,32 +331,24 @@ struct FlashView: View {
         .help("Flash the last build")
     }
 
-    @ViewBuilder
     private var details: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 1) {
             switch plan {
             case nil:
-                Text("No project chosen").font(.headline)
                 Text("Choose an ESP-IDF project to build and flash it.")
                     .font(.caption).foregroundStyle(.secondary)
             case .failure(let error):
-                Text(model.project(device)?.folder.lastPathComponent ?? "Project").font(.headline)
                 Label(error.localizedDescription, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption).foregroundStyle(.orange)
             case .success(let plan):
-                HStack {
-                    Text(plan.project).font(.headline)
-                    Text(plan.chip)
-                        .font(.caption2.monospaced())
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(.quaternary, in: Capsule())
-                }
-                Text(summary(plan)).font(.caption).foregroundStyle(.secondary)
-                Text(plan.buildFolder.path).font(.caption).foregroundStyle(.tertiary)
+                Text(summary(plan)).font(.callout)
+                Text(plan.buildFolder.path).font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
                     .help(plan.buildFolder.path)
             }
         }
+        // A long path must not push the buttons to a second row by itself.
+        .frame(idealWidth: 240, maxWidth: .infinity, alignment: .leading)
     }
 
     private var canFlash: Bool {
@@ -376,61 +390,6 @@ struct FlashView: View {
 
     private var missingBackupNote: String {
         model.backupList(device).isEmpty ? " There is no backup of it." : ""
-    }
-}
-
-struct BackupView: View {
-    @Environment(AppModel.self) private var model
-    let device: Device
-    @AppStorage("baud") private var baud = 460_800
-    @State private var pending: Backup?
-    @State private var managing = false
-    @State private var erasing = false
-
-    var body: some View {
-        let backups = model.backupList(device)
-        HStack(spacing: 10) {
-            Image(systemName: "externaldrive")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Backups").font(.headline)
-                Text(backups.first.map { "Latest: \($0.summary)" } ?? "None yet. A backup saves the whole flash.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if !backups.isEmpty {
-                Button { managing = true } label: {
-                    Label("Manage…", systemImage: "list.bullet")
-                }
-                .help("Name, restore or delete backups")
-            }
-            Menu {
-                ForEach(backups) { backup in
-                    Button(backup.title) { pending = backup }
-                }
-            } label: {
-                Label("Restore", systemImage: "arrow.counterclockwise")
-            }
-            .fixedSize()
-            .disabled(backups.isEmpty || model.isBusy(device))
-            IconButton(title: "Erase the whole flash…", systemImage: "eraser") { erasing = true }
-                .disabled(model.isBusy(device))
-        }
-        .card()
-        .restoreDialog($pending, device: device, model: model, baud: baud)
-        .sheet(isPresented: $managing) { BackupSheet(device: device) }
-        .confirmationDialog("Erase everything on \(model.name(device))?", isPresented: $erasing) {
-            Button("Back Up, Then Erase") { model.erase(device, backingUpFirst: true, baud: baud) }
-            Button("Erase Without New Backup", role: .destructive) {
-                model.erase(device, backingUpFirst: false, baud: baud)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("\(device.mac.map { "MAC \($0)" } ?? device.kind) on \(device.shortPort). Firmware, settings and "
-                 + "pairing are all deleted.\n\n"
-                 + (backups.first.map { "The latest backup is from \($0.summary)." } ?? "There is no backup of it."))
-        }
     }
 }
 

@@ -25,11 +25,11 @@ swift test
   are remembered by adapter; **Identify** reads their MAC.
 - **Choose Project** takes an ESP-IDF project (or its build folder). **Build** runs `idf.py build` with the
   installation selected in Espressif's installation manager; then **Flash** writes the result.
-- **Manage…** lists a board's backups with the app each one holds. Name them, restore one, or move one to the
-  Trash. Deleted backups stay readable there until you empty it.
-- **On board** shows the project and version the board runs. The button next to it reads them from the board,
-  which restarts it. Backups, restores and flashes from the app update them too.
-- **Flash File** writes a downloaded full (“merged”) `.bin`, such as a firmware release, after checking that it is
+- The **Backups** card lists a board's backups with the app each one holds. Name them, restore one, or move one
+  to the Trash. Deleted backups stay readable there until you empty it.
+- The **board card** shows the chip and the project and version the board runs. **Identify** reads them from the
+  board, which restarts it. Backups, restores and flashes from the app update them too.
+- The **file button** on the project card writes a downloaded full (“merged”) `.bin`, such as a firmware release, after checking that it is
   one and which chip it is for. App-only images are refused.
 - The eraser in the Backups card **erases** the whole flash, taking a backup first if you like.
 - **Drop** a project folder or a `.bin` on a board's page to use it.

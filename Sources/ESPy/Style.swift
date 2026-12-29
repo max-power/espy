@@ -42,3 +42,33 @@ struct UnderIconLabelStyle: LabelStyle {
         .padding(.horizontal, 3)
     }
 }
+
+/// A title bar button's border, tall enough for the icon and its name. The system's own is too low for both.
+struct HeaderButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Face(configuration: configuration)
+    }
+
+    private struct Face: View {
+        let configuration: ButtonStyle.Configuration
+        @Environment(\.isEnabled) private var enabled
+        @State private var hovering = false
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 9)
+            configuration.label
+                .labelStyle(UnderIconLabelStyle())
+                .padding(.horizontal, 3)
+                .foregroundStyle(enabled ? Color.primary.opacity(0.75) : Color.primary.opacity(0.25))
+                .frame(minWidth: 50)
+                .frame(height: 40)
+                .background(Color.primary.opacity(!enabled ? 0 : configuration.isPressed ? 0.12 : hovering ? 0.06 : 0),
+                            in: shape)
+                .overlay(shape.strokeBorder(Color(nsColor: .separatorColor)))
+                .contentShape(shape)
+                .onHover { hovering = $0 }
+                // A little air between neighbours.
+                .padding(.horizontal, 2)
+        }
+    }
+}

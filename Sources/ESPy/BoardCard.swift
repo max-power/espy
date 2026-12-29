@@ -23,12 +23,10 @@ struct BoardCard: View {
             }
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
+                    Image(systemName: "cpu").font(.title3).foregroundStyle(.secondary)
                     Text(record.hardware?.chip ?? device.kind).font(.headline)
                     if let revision = record.hardware?.revision {
-                        Text("rev \(revision)")
-                            .font(.caption2.monospaced())
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(.quaternary, in: Capsule())
+                        Text("rev \(revision)").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button { model.identify(device, baud: baud) } label: {
@@ -37,6 +35,7 @@ struct BoardCard: View {
                     .help("Read the chip and firmware from the board. Restarts it.")
                     .disabled(model.isBusy(device))
                 }
+                Divider()
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .topLeading)],
                           alignment: .leading, spacing: 10) {
                     ForEach(facts, id: \.label) { fact in

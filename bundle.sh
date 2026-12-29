@@ -8,7 +8,7 @@ app="ESPy.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Icon/AppIcon.icns Scripts/read_flash.py "$app/Contents/Resources/"
-cp .build/release/ESPy "$app/Contents/MacOS/ESPy"
+cp .build/release/ESPy .build/release/espy-mcp "$app/Contents/MacOS/"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -25,6 +25,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+codesign --force --sign - "$app/Contents/MacOS/espy-mcp"
 codesign --force --sign - "$app"
 # After signing: the custom icon adds a file that codesign would reject.
 swift Icon/set-icon.swift "$app"
@@ -32,7 +33,7 @@ echo "Built $PWD/$app"
 
 if [ "${1:-}" = "--install" ]; then
     installed="/Applications/$app"
-    if pgrep -f "$installed/Contents/MacOS/" >/dev/null; then
+    if pgrep -f "$installed/Contents/MacOS/ESPy( |\$)" >/dev/null; then
         echo "Quit the installed ESPy first, then run this again." >&2
         exit 1
     fi

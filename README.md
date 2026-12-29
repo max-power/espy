@@ -51,6 +51,23 @@ swift test
 - The icon is drawn by `Icon/make-icon.swift`; run `swift Icon/make-icon.swift` after changing it.
   `bundle.sh` also sets it as a custom Finder icon, so macOS does not put it on a grey tile.
 
+## Coding agents
+
+The app includes an MCP server, so an agent such as Claude Code can work with your boards. To add it to Claude Code:
+
+```bash
+claude mcp add --scope user espy -- /Applications/ESPy.app/Contents/MacOS/espy-mcp
+```
+
+It offers four tools:
+
+- **list_boards:** names, MAC addresses, ports, what each board runs and its backups
+- **read_log:** the serial output, optionally after a restart, with crashes decoded
+- **flash:** writes a built project, after backing up a board that has no backup or runs something else. It refuses to replace another project until told which one.
+- **back_up:** saves the whole flash
+
+It cannot erase or restore, and it does not build; agents use `idf.py build` for that. ESPy's serial monitor pauses while an agent uses a board.
+
 ## License
 
 [MIT](LICENSE)

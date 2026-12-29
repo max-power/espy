@@ -45,6 +45,8 @@ public struct IDF: Equatable {
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = [activationScript, "-e"]
         process.standardOutput = pipe
+        // The agent server's own input carries its protocol; children must not read it.
+        process.standardInput = FileHandle.nullDevice
         try process.run()
         let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
@@ -67,6 +69,8 @@ public struct IDF: Equatable {
         process.executableURL = URL(fileURLWithPath: found)
         process.arguments = arguments
         process.standardOutput = pipe
+        // The agent server's own input carries its protocol; children must not read it.
+        process.standardInput = FileHandle.nullDevice
         try process.run()
         let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()

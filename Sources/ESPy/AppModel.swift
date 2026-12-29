@@ -19,10 +19,13 @@ final class Operation {
     /// The folder being built, if this is a build.
     let building: URL?
     @ObservationIgnored var run: CommandRun?
+    /// Keeps the agent server off the port while this runs.
+    @ObservationIgnored var claim: PortClaim?
     @ObservationIgnored private var incoming: [String] = []
     @ObservationIgnored private let lock = NSLock()
 
-    init(title: String, building: URL? = nil) {
+    init(title: String, building: URL? = nil, claim: PortClaim? = nil) {
+        self.claim = claim
         self.title = title
         self.building = building
         usesPort = building == nil
@@ -157,6 +160,8 @@ final class AppModel {
     var selectedDevice: Device? { devices.first { $0.id == selection } }
 
     func refresh() {
+        // The agent server may have flashed or backed up a board.
+        if store.isStale { store.reload() }
         var found = DeviceScanner.scan()
         #if DEBUG
         // For trying the interface without hardware: ESPY_FAKE_PORT=/dev/ttys012
@@ -175,8 +180,14 @@ final class AppModel {
             let device = devices.first { $0.id == id }
             if monitor.connected, device == nil {
                 monitor.disconnect("unplugged")
-            } else if !monitor.connected, let device, !isUsingPort(device) {
-                connect(monitor, to: device, quietly: true)
+            } else if let device, !isUsingPort(device) {
+                // The monitor steps aside while an agent works on the board.
+                let free = PortClaim(port: device.port) != nil
+                if monitor.connected, !free {
+                    monitor.disconnect("paused: an agent is using the board")
+                } else if !monitor.connected, free {
+                    connect(monitor, to: device, quietly: true)
+                }
             }
         }
     }
@@ -185,10 +196,7 @@ final class AppModel {
 
     func record(_ device: Device) -> BoardRecord { store[device.id] }
 
-    func name(_ device: Device) -> String {
-        let nickname = record(device).nickname
-        return nickname.isEmpty ? (device.mac.map { "Board …" + $0.suffix(5) } ?? device.kind) : nickname
-    }
+    func name(_ device: Device) -> String { record(device).name(for: device) }
 
     func setNickname(_ nickname: String, for device: Device) {
         var record = record(device)
@@ -315,6 +323,11 @@ final class AppModel {
 
     private func connect(_ monitor: Monitor, to device: Device, quietly: Bool) {
         guard !monitor.connected else { return }
+        // Not while an agent works on the board, or its flash would lose bytes to us. The next refresh tries again.
+        guard PortClaim(port: device.port) != nil else {
+            if !quietly { monitor.log.note("waiting: an agent is using the board") }
+            return
+        }
         do {
             monitor.port = try SerialPort(
                 path: device.port,
@@ -337,33 +350,14 @@ final class AppModel {
 
     /// Adds file and line numbers under a crash, if the board's project was built into what is running.
     private func decode(_ addresses: [String], at id: Int, in monitor: Monitor, boardID: String) {
-        func say(_ text: String) { monitor.log.insert([Crash.marker + text], after: id) }
-        guard let folder = store[boardID].buildFolder, let project = Project(URL(fileURLWithPath: folder)) else {
-            return say("Choose this board's project to decode the crash.")
-        }
-        guard let symbols = CrashSymbols(buildFolder: project.buildFolder) else {
-            return say("Build \(project.folder.lastPathComponent) to decode the crash.")
-        }
         // Prefer the hash that ends this report; the one from booting will do.
         let hashes = monitor.log.lines.compactMap { line in Crash.elfHash(in: line.text).map { (line.id, $0) } }
         let hash = (hashes.first { $0.0 > id } ?? hashes.last)?.1
+        let folder = store[boardID].buildFolder
         let idf = idf
 
         DispatchQueue.global(qos: .userInitiated).async {
-            var result: [String]
-            if let hash, !symbols.matches(hash: hash) {
-                result = [Crash.marker + "Not decoded: the board runs another build than the one in "
-                          + "\(project.folder.lastPathComponent). Build and flash it, then reproduce the crash."]
-            } else {
-                do {
-                    guard let idf else { throw FlashError("ESP-IDF was not found.") }
-                    let output = try idf.run(symbols.tool, ["-pfiaC", "-e", symbols.elf.path] + addresses)
-                    result = Crash.explain(output, folders: [(symbols.projectFolder, ""), (idf.path, "esp-idf/")])
-                    if hash == nil { result.append(Crash.marker + "Could not check that this build is what runs.") }
-                } catch {
-                    result = [Crash.marker + "Not decoded: \(error.localizedDescription)"]
-                }
-            }
+            let result = Crash.decoded(addresses, hash: hash, buildFolder: folder, idf: idf)
             DispatchQueue.main.async { monitor.log.insert(result, after: id) }
         }
     }
@@ -608,6 +602,10 @@ final class AppModel {
             return
         }
         guard !isBusy(device) else { return }
+        guard let claim = PortClaim(port: device.port) else {
+            errorMessage = "An agent is using this board. Try again when it is done."
+            return
+        }
         // The port must still belong to the board the user picked.
         guard DeviceScanner.scan().contains(where: { $0.port == device.port && $0.id == device.id })
                 || isFake(device) else {
@@ -618,7 +616,7 @@ final class AppModel {
         monitors[device.id]?.disconnect("paused: \(title.lowercased())")
         start(CommandRun(executable: esptool.executable,
                          arguments: command?(esptool) ?? esptool.prefix + arguments),
-              Operation(title: title), on: device, job: job, onFinish: onFinish, then: then) { operation, line in
+              Operation(title: title, claim: claim), on: device, job: job, onFinish: onFinish, then: then) { operation, line in
             if let value = progress?(line) {
                 operation.progress = value
             } else {
@@ -652,6 +650,7 @@ final class AppModel {
                             operation.output.append(error.localizedDescription)
                         }
                         operation.state = succeeded ? .succeeded : .failed
+                        operation.claim = nil
                         self?.refresh()
                         if let self, let job,
                            let notice = Notice.finished(job, board: self.name(device), succeeded: succeeded,
@@ -663,6 +662,7 @@ final class AppModel {
                 })
         } catch {
             operation.state = .failed
+            operation.claim = nil
             operation.output.append(error.localizedDescription)
         }
     }

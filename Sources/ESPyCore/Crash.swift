@@ -23,6 +23,30 @@ public enum Crash {
         line.firstMatch(of: #/ELF file SHA256:\s*([0-9a-fA-F]{7,64})/#).map { $0.1.lowercased() }
     }
 
+    /// The lines to put under a crash: where each address is in the code, or why that cannot be told.
+    /// Takes a moment, as it starts the toolchain.
+    public static func decoded(_ addresses: [String], hash: String?, buildFolder: String?, idf: IDF?) -> [String] {
+        guard let buildFolder, let project = Project(URL(fileURLWithPath: buildFolder)) else {
+            return [marker + "Choose this board's project to decode the crash."]
+        }
+        guard let symbols = CrashSymbols(buildFolder: project.buildFolder) else {
+            return [marker + "Build \(project.folder.lastPathComponent) to decode the crash."]
+        }
+        if let hash, !symbols.matches(hash: hash) {
+            return [marker + "Not decoded: the board runs another build than the one in "
+                    + "\(project.folder.lastPathComponent). Build and flash it, then reproduce the crash."]
+        }
+        do {
+            guard let idf else { throw FlashError("ESP-IDF was not found.") }
+            let output = try idf.run(symbols.tool, ["-pfiaC", "-e", symbols.elf.path] + addresses)
+            var result = explain(output, folders: [(symbols.projectFolder, ""), (idf.path, "esp-idf/")])
+            if hash == nil { result.append(marker + "Could not check that this build is what runs.") }
+            return result
+        } catch {
+            return [marker + "Not decoded: \(error.localizedDescription)"]
+        }
+    }
+
     /// Makes `addr2line -pfiaC` output readable, with paths relative to the given folders.
     public static func explain(_ output: String, folders: [(path: String, name: String)]) -> [String] {
         output.split(separator: "\n").map { line in

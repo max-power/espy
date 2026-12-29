@@ -344,4 +344,47 @@ final class BenchCoreTests: XCTestCase {
         XCTAssertEqual(Set(log.lines.map(\.id)).count, 4)
         XCTAssertTrue(log.lines.filter(LogFilter(severity: .errors).matches).map(\.text).contains("↳ one"))
     }
+
+    func testDownloadedFirmwareFiles() throws {
+        func image(bootloaderAt: Int, chip: UInt8, table: Bool) -> Data {
+            var data = Data(repeating: 0xFF, count: 0x11000)
+            var header = Data(repeating: 0, count: 24)
+            header[0] = 0xE9
+            header[12] = chip
+            data.replaceSubrange(bootloaderAt..<bootloaderAt + 24, with: header)
+            if table {
+                var entry = Data(repeating: 0, count: 32)
+                entry.replaceSubrange(0..<8, with: [0xAA, 0x50, 0, 0, 0, 0, 1, 0])
+                data.replaceSubrange(0x8000..<0x8020, with: entry)
+            }
+            return data
+        }
+        try write("s3.bin", image(bootloaderAt: 0, chip: 9, table: true))
+        let s3 = try FirmwareFile(folder.appendingPathComponent("s3.bin"))
+        XCTAssertEqual(s3.chip, "esp32s3")
+        XCTAssertEqual(s3.size, 0x11000)
+        XCTAssertEqual(Array(s3.esptoolArguments(port: "p", baud: 9).prefix(7)),
+                       ["--chip", "esp32s3", "--port", "p", "--baud", "9", "write-flash"])
+
+        try write("esp32.bin", image(bootloaderAt: 0x1000, chip: 0, table: true))
+        XCTAssertEqual(try FirmwareFile(folder.appendingPathComponent("esp32.bin")).chip, "esp32")
+        try write("odd.bin", image(bootloaderAt: 0, chip: 200, table: true))
+        XCTAssertThrowsError(try FirmwareFile(folder.appendingPathComponent("odd.bin")))
+        try write("no-table.bin", image(bootloaderAt: 0, chip: 9, table: false))
+        XCTAssertThrowsError(try FirmwareFile(folder.appendingPathComponent("no-table.bin")))
+    }
+
+    func testLogRecording() throws {
+        let url = folder.appendingPathComponent("a.log")
+        var log = LogBuffer()
+        log.append(Data("before\n".utf8))
+        let recorder = try LogRecorder(url: url, existing: log.lines.map(\.text))
+        log.onLine = { recorder.write($0, at: Date(timeIntervalSince1970: 0)) }
+        log.append(Data("after\nunfinished".utf8))
+        log.note("unplugged")
+        let lines = try String(contentsOf: url, encoding: .utf8).split(separator: "\n").map(String.init)
+        XCTAssertEqual(lines.first, "before")
+        XCTAssertEqual(lines.dropFirst().map { String($0.dropFirst(14)) }, ["after", "unfinished", "— unplugged —"])
+        XCTAssertNil(recorder.failure)
+    }
 }

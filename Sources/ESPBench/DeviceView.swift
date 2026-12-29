@@ -6,6 +6,7 @@ struct DeviceView: View {
     let device: Device
     @State private var renaming = false
     @State private var cardsHeight: CGFloat = 0
+    @State private var dropping = false
 
     var body: some View {
         // The page scrolls when the window is too short; otherwise the monitor fills what the cards leave.
@@ -29,6 +30,15 @@ struct DeviceView: View {
             }
         }
         .overlay { headerBackground }
+        .dropDestination(for: URL.self) { urls, _ in model.drop(urls, on: device) } isTargeted: { dropping = $0 }
+        .overlay {
+            if dropping {
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6]))
+                    .padding(6)
+                    .allowsHitTesting(false)
+            }
+        }
         // The toolbar's own background starts a few points left of the sidebar divider.
         .toolbarBackground(.hidden, for: .windowToolbar)
         .toolbar {
@@ -162,6 +172,16 @@ struct FlashView: View {
         }
         .card()
         .confirmationDialog(
+            "Flash \(offered?.url.lastPathComponent ?? "") to \(model.name(device))?",
+            isPresented: Binding(get: { offered != nil }, set: { if !$0 { model.offered = nil } }),
+            presenting: offered
+        ) { file in
+            Button("Flash", role: .destructive) { model.flash(file, to: device, baud: baud) }
+            Button("Cancel", role: .cancel) {}
+        } message: { file in
+            Text(confirmation(file))
+        }
+        .confirmationDialog(
             "Flash \(pending?.project ?? "") to \(model.name(device))?",
             isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
             presenting: pending
@@ -186,10 +206,33 @@ struct FlashView: View {
     }
 
     private var chooseButton: some View {
-        Button { model.chooseBuildFolder(for: device) } label: {
-            Label("Choose Project…", systemImage: "folder")
+        HStack {
+            Button { model.chooseBuildFolder(for: device) } label: {
+                Label("Choose Project…", systemImage: "folder")
+            }
+            .help("Or drop the project folder on this window")
+            Button { model.chooseFirmwareFile(for: device) } label: {
+                Label("Flash File…", systemImage: "doc.badge.arrow.up")
+            }
+            .help("Flash a downloaded full or merged .bin. Or drop it on this window.")
         }
         .fixedSize()
+    }
+
+    private var offered: FirmwareFile? {
+        model.offered?.boardID == device.id ? model.offered?.file : nil
+    }
+
+    private func confirmation(_ file: FirmwareFile) -> String {
+        let size = ByteCountFormatter.string(fromByteCount: Int64(file.size), countStyle: .file)
+        let content = file.app.map { "\($0.project) \($0.version)" } ?? "firmware"
+        var text = "\(target). The file holds \(content) for \(file.chip) (\(size)). It overwrites the flash from "
+            + "the start, including settings stored in that range, often Wi-Fi and pairing."
+        text += missingBackupNote
+        if let previous = previousProject, let project = file.app?.project, previous != project {
+            text += "\n\nWarning: this board last ran \(previous), not \(project)."
+        }
+        return text
     }
 
     private var baudPicker: some View {
@@ -279,6 +322,9 @@ struct FlashView: View {
 
     private var onBoard: String {
         let record = model.record(device)
+        if let erased = record.erased {
+            return "On board: nothing, erased " + erased.formatted(date: .abbreviated, time: .shortened)
+        }
         guard let firmware = record.firmware, let seen = record.firmwareSeen else { return "On board: not read yet" }
         return "On board: \(firmware.project) \(firmware.version) · seen "
             + seen.formatted(date: .abbreviated, time: .shortened)
@@ -326,6 +372,7 @@ struct BackupView: View {
     @AppStorage("baud") private var baud = 460_800
     @State private var pending: Backup?
     @State private var managing = false
+    @State private var erasing = false
 
     var body: some View {
         let backups = model.backupList(device)
@@ -359,10 +406,23 @@ struct BackupView: View {
             }
             .disabled(model.isBusy(device))
             .help("Save the whole flash to a file. Restarts the board.")
+            IconButton(title: "Erase the whole flash…", systemImage: "eraser") { erasing = true }
+                .disabled(model.isBusy(device))
         }
         .card()
         .restoreDialog($pending, device: device, model: model, baud: baud)
         .sheet(isPresented: $managing) { BackupSheet(device: device) }
+        .confirmationDialog("Erase everything on \(model.name(device))?", isPresented: $erasing) {
+            Button("Back Up, Then Erase") { model.erase(device, backingUpFirst: true, baud: baud) }
+            Button("Erase Without New Backup", role: .destructive) {
+                model.erase(device, backingUpFirst: false, baud: baud)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("\(device.mac.map { "MAC \($0)" } ?? device.kind) on \(device.shortPort). Firmware, settings and "
+                 + "pairing are all deleted.\n\n"
+                 + (backups.first.map { "The latest backup is from \($0.summary)." } ?? "There is no backup of it."))
+        }
     }
 }
 
@@ -457,10 +517,26 @@ struct MonitorView: View {
                 if monitor?.connected == true {
                     Circle().fill(.green).frame(width: 7, height: 7).help("Connected")
                 }
+                if let file = monitor?.recording {
+                    Text("● Recording to \(file.lastPathComponent)")
+                        .font(.caption).foregroundStyle(.red)
+                        .lineLimit(1).truncationMode(.middle)
+                        .help(file.path)
+                }
                 Spacer()
                 IconButton(title: wanted ? "Stop monitor" : "Start monitor",
                            systemImage: wanted ? "stop.fill" : "play.fill") {
                     model.setMonitoring(!wanted, for: device)
+                }
+                IconButton(title: monitor?.recording.map { "Stop recording to \($0.lastPathComponent)" }
+                           ?? "Record the log to a file…",
+                           systemImage: monitor?.recording == nil ? "record.circle" : "stop.circle.fill",
+                           active: monitor?.recording != nil) {
+                    if monitor?.recording == nil {
+                        model.chooseLogFile(for: device)
+                    } else {
+                        monitor?.stopRecording()
+                    }
                 }
                 IconButton(title: "Follow new lines", systemImage: "arrow.down.to.line", active: follow) {
                     follow.toggle()

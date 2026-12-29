@@ -9,6 +9,8 @@ public struct BoardRecord: Codable, Equatable {
     /// What the board was last seen to run, and when.
     public var firmware: Firmware?
     public var firmwareSeen: Date?
+    /// When the whole flash was erased, if nothing was put on it since.
+    public var erased: Date?
 
     public init() {}
 }

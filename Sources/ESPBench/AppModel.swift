@@ -1,6 +1,7 @@
 import AppKit
 import BenchCore
 import Observation
+import UniformTypeIdentifiers
 
 /// One build, flash or identify run for one board.
 @Observable
@@ -55,6 +56,10 @@ final class Monitor {
     /// The user wants the monitor on; it reconnects after flashing or replugging.
     var wanted = false
     var connected = false
+    /// The file the log is being written to, if it is.
+    private(set) var recording: URL?
+    @ObservationIgnored private var activity: NSObjectProtocol?
+    @ObservationIgnored private var recorder: LogRecorder?
     @ObservationIgnored var port: SerialPort?
     @ObservationIgnored private var incoming = Data()
     @ObservationIgnored private let lock = NSLock()
@@ -81,10 +86,35 @@ final class Monitor {
         if data.isEmpty { return }
         let before = log.added
         log.append(data)
+        defer {
+            if let failure = recorder?.failure {
+                stopRecording()
+                log.note("recording stopped: \(failure.localizedDescription)")
+            }
+        }
         for line in log.lines.suffix(log.added - before) {
             let addresses = Crash.addresses(in: line.text)
             if !addresses.isEmpty { onCrash?(line, addresses) }
         }
+    }
+
+    func record(to url: URL) throws {
+        stopRecording()
+        let recorder = try LogRecorder(url: url, existing: log.lines.map(\.text))
+        log.onLine = { recorder.write($0) }
+        self.recorder = recorder
+        recording = url
+        // Without this the Mac would doze off, and App Nap would slow the reading down.
+        activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Recording a serial log")
+    }
+
+    func stopRecording() {
+        if !log.partial.isEmpty { log.onLine?(log.partial) }
+        log.onLine = nil
+        recorder = nil
+        recording = nil
+        activity.map(ProcessInfo.processInfo.endActivity)
+        activity = nil
     }
 
     func disconnect(_ reason: String) {
@@ -110,6 +140,8 @@ final class AppModel {
     /// Bumped when a backup appears, so that views read the folder again.
     private var backupRevision = 0
     var errorMessage: String?
+    /// A downloaded firmware waiting for the user's yes.
+    var offered: (boardID: String, file: FirmwareFile)?
 
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private let notifier = Notifier()
@@ -171,6 +203,10 @@ final class AppModel {
         panel.message = "Choose an ESP-IDF project folder (or its build folder)"
         panel.prompt = "Use"
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        useProject(url, for: device)
+    }
+
+    private func useProject(_ url: URL, for device: Device) {
         // A project that has not been built yet is fine; the Build button takes care of it.
         do {
             if Project(url) == nil { _ = try FlashPlan.load(from: url) }
@@ -182,12 +218,49 @@ final class AppModel {
         }
     }
 
+    func chooseFirmwareFile(for device: Device) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "bin") ?? .data]
+        panel.message = "Choose a full firmware image (.bin), such as a downloaded release"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        offer(url, to: device)
+    }
+
+    private func offer(_ url: URL, to device: Device) {
+        do {
+            offered = (device.id, try FirmwareFile(url))
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// A project folder or a .bin dropped on a board's page.
+    func drop(_ urls: [URL], on device: Device) -> Bool {
+        guard urls.count == 1, let url = urls.first, url.isFileURL else {
+            errorMessage = "Drop one project folder or one .bin file."
+            return false
+        }
+        guard !isBusy(device) else {
+            errorMessage = "Wait until the board is done."
+            return false
+        }
+        if url.hasDirectoryPath || (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+            useProject(url, for: device)
+        } else if url.pathExtension.lowercased() == "bin" {
+            offer(url, to: device)
+        } else {
+            errorMessage = "Drop a project folder or a .bin file."
+        }
+        return true
+    }
+
     // MARK: Firmware
 
     private func setFirmware(_ firmware: Firmware?, seen: Date = Date(), for device: Device) {
         var record = record(device)
         record.firmware = firmware
         record.firmwareSeen = firmware == nil ? nil : seen
+        record.erased = nil
         store[device.id] = record
     }
 
@@ -377,6 +450,67 @@ final class AppModel {
         }
     }
 
+    func flash(_ file: FirmwareFile, to device: Device, baud: Int) {
+        // The file may have changed or gone since it was offered.
+        guard let file = try? FirmwareFile(file.url) else {
+            errorMessage = "\(file.url.lastPathComponent) changed or is gone. Nothing was done."
+            return
+        }
+        let name = file.url.lastPathComponent
+        runEsptool(on: device, title: "Flashing \(name)", job: .flash(name),
+                   arguments: file.esptoolArguments(port: device.port, baud: baud),
+                   progress: Esptool.progress(forLine:)) { [weak self] succeeded in
+            guard let self, succeeded else { return }
+            var record = self.record(device)
+            record.lastFlashedProject = file.app?.project
+            record.lastFlashed = Date()
+            self.store[device.id] = record
+            self.setFirmware(file.app, for: device)
+        }
+    }
+
+    // MARK: Erase
+
+    /// Deletes everything on the board, after saving it first if asked. No backup, no erase.
+    func erase(_ device: Device, backingUpFirst: Bool, baud: Int) {
+        if backingUpFirst {
+            backUp(device, baud: baud) { [weak self] in
+                self?.erase(device, backingUpFirst: false, baud: baud)
+            }
+            return
+        }
+        runEsptool(on: device, title: "Erasing", job: .erase,
+                   arguments: ["--port", device.port, "erase-flash"],
+                   onFinish: { [weak self] succeeded in
+            guard let self, succeeded else { return }
+            var record = self.record(device)
+            record.lastFlashedProject = nil
+            // Also keeps an older backup from being taken for what is on the board.
+            record.lastFlashed = Date()
+            record.firmware = nil
+            record.firmwareSeen = nil
+            record.erased = Date()
+            self.store[device.id] = record
+        })
+    }
+
+    // MARK: Log recording
+
+    func chooseLogFile(for device: Device) {
+        let panel = NSSavePanel()
+        let day = Date().formatted(.iso8601.year().month().day())
+        panel.nameFieldStringValue = "\(name(device)) \(day).log".replacing(#/[\/:]/#, with: "-")
+        panel.message = "The log is saved here and keeps being written until you stop recording."
+        panel.prompt = "Record"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        if monitor(device)?.wanted != true { setMonitoring(true, for: device) }
+        do {
+            try monitors[device.id]?.record(to: url)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     // MARK: Backup
 
     func backupList(_ device: Device) -> [Backup] {
@@ -402,7 +536,7 @@ final class AppModel {
         backupRevision += 1
     }
 
-    func backUp(_ device: Device, baud: Int) {
+    func backUp(_ device: Device, baud: Int, then: (() -> Void)? = nil) {
         let partial: URL
         do {
             partial = try backups.newPartialFile(for: device.id)
@@ -411,7 +545,7 @@ final class AppModel {
             return
         }
         let script = Bundle.main.url(forResource: "read_flash", withExtension: "py")
-        runEsptool(on: device, title: "Backing up", job: .backUp,
+        runEsptool(on: device, title: "Backing up", job: .backUp, then: then,
                    command: { $0.backupCommand(port: device.port, baud: baud, to: partial, script: script) },
                    progress: Esptool.progress(forLine:)) { [weak self] succeeded in
             guard let self else { return }
@@ -464,7 +598,8 @@ final class AppModel {
         if !isBusy(device) { operations[device.id] = nil }
     }
 
-    private func runEsptool(on device: Device, title: String, job: Job? = nil, arguments: [String] = [],
+    private func runEsptool(on device: Device, title: String, job: Job? = nil,
+                            then: (() -> Void)? = nil, arguments: [String] = [],
                             command: ((Esptool) -> [String])? = nil,
                             progress: ((String) -> Double?)? = nil,
                             onFinish: ((Bool) throws -> Void)? = nil) {
@@ -483,7 +618,7 @@ final class AppModel {
         monitors[device.id]?.disconnect("paused: \(title.lowercased())")
         start(CommandRun(executable: esptool.executable,
                          arguments: command?(esptool) ?? esptool.prefix + arguments),
-              Operation(title: title), on: device, job: job, onFinish: onFinish) { operation, line in
+              Operation(title: title), on: device, job: job, onFinish: onFinish, then: then) { operation, line in
             if let value = progress?(line) {
                 operation.progress = value
             } else {
@@ -520,7 +655,7 @@ final class AppModel {
                         self?.refresh()
                         if let self, let job,
                            let notice = Notice.finished(job, board: self.name(device), succeeded: succeeded,
-                                                        cancelled: operation.cancelled, flashFollows: then != nil) {
+                                                        cancelled: operation.cancelled, flashFollows: then != nil && operation.building != nil) {
                             self.notifier.post(notice, boardID: device.id)
                         }
                         if succeeded, !operation.cancelled { then?() }

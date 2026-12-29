@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds "ESP Bench.app" next to this script.
+# Builds "ESP Bench.app" next to this script. With --install, also copies it to /Applications.
 set -eu
 cd "$(dirname "$0")"
 
@@ -29,3 +29,19 @@ codesign --force --sign - "$app"
 # After signing: the custom icon adds a file that codesign would reject.
 swift Icon/set-icon.swift "$app"
 echo "Built $PWD/$app"
+
+if [ "${1:-}" = "--install" ]; then
+    installed="/Applications/$app"
+    if pgrep -f "$installed/Contents/MacOS/" >/dev/null; then
+        echo "Quit the installed ESP Bench first, then run this again." >&2
+        exit 1
+    fi
+    # Only ever replace an earlier copy of this app.
+    if [ -e "$installed" ]; then
+        id=$(defaults read "$installed/Contents/Info" CFBundleIdentifier 2>/dev/null || true)
+        [ "$id" = local.espbench ] || { echo "$installed is something else; not replacing it." >&2; exit 1; }
+        rm -rf "$installed"
+    fi
+    ditto "$app" "$installed"
+    echo "Installed $installed"
+fi

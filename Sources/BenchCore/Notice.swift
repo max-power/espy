@@ -4,6 +4,7 @@ public enum Job: Equatable {
     case flash(String)
     case backUp
     case restore
+    case erase
 }
 
 /// What to tell the user when a job ends.
@@ -31,6 +32,8 @@ public struct Notice: Equatable {
             return Notice(title: "Backup \(outcome)", body: board)
         case .restore:
             return Notice(title: "Restore \(outcome)", body: board)
+        case .erase:
+            return Notice(title: "Erase \(outcome)", body: board)
         }
     }
 }

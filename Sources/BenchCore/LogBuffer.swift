@@ -20,6 +20,9 @@ public struct LogBuffer {
 
     public init(limit: Int = 5000) { self.limit = limit }
 
+    /// Gets every new line, the app's own included.
+    public var onLine: ((String) -> Void)?
+
     /// How many lines were ever added; also the id the next one gets.
     public var added: Int { nextID }
 
@@ -28,6 +31,7 @@ public struct LogBuffer {
         var index = lines.firstIndex { $0.id == id }.map { $0 + 1 } ?? lines.count
         for text in texts {
             lines.insert(Line(id: nextID, text: text), at: index)
+            onLine?(text)
             nextID += 1
             index += 1
         }
@@ -71,6 +75,7 @@ public struct LogBuffer {
     private mutating func add(_ text: String) {
         lines.append(Line(id: nextID, text: text))
         nextID += 1
+        onLine?(text)
     }
 
     private static func clean(_ data: Data) -> String {

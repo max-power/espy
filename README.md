@@ -7,6 +7,12 @@ serial log. Flashing is done by Espressif's `esptool`, taken from your ESP-IDF i
 ./bundle.sh && open "ESP Bench.app"
 ```
 
+To put it in `/Applications` (run again to update that copy):
+
+```bash
+./bundle.sh --install
+```
+
 ```bash
 swift test
 ```
@@ -14,7 +20,13 @@ swift test
 - Boards on Espressif's built-in USB are recognised by MAC without being restarted. Boards behind a USB-UART bridge
   are remembered by adapter; **Identify** reads their MAC.
 - **Choose Project** takes an ESP-IDF project (or its build folder). **Build** runs `idf.py build` with the
-- **Manage…** lists a board's backups with the app each one holds. Name them, restore one, or move one to the\n  Trash. Deleted backups stay readable there until you empty it.\n- **On board** shows the project and version the board runs. The button next to it reads them from the board,\n  which restarts it. Backups, restores and flashes from the app update them too.\n- **Build & Flash** asks once, builds, and flashes only if the build succeeds. Cancelling the build stops both.
+- **Manage…** lists a board's backups with the app each one holds. Name them, restore one, or move one to the\n  Trash. Deleted backups stay readable there until you empty it.\n- **On board** shows the project and version the board runs. The button next to it reads them from the board,\n  which restarts it. Backups, restores and flashes from the app update them too.\n- **Flash File** writes a downloaded full (“merged”) `.bin`, such as a firmware release, after checking that it is
+  one and which chip it is for. App-only images are refused.
+- The eraser in the Backups card **erases** the whole flash, taking a backup first if you like.
+- **Drop** a project folder or a `.bin` on a board's page to use it.
+- The **record** button in the monitor writes the log to a file, with times, until you stop it. The Mac does not
+  idle-sleep while recording.
+- **Build & Flash** asks once, builds, and flashes only if the build succeeds. Cancelling the build stops both.
 - **Crashes are decoded** in the monitor: under a backtrace it adds functions, files and line numbers from the
   board's chosen project. It checks that the build is the one running, and says so if not.
 - The serial monitor has a **search** field (⌘F) and can show only **warnings** or **errors**. Errors include a

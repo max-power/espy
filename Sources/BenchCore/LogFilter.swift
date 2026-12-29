@@ -25,7 +25,7 @@ public struct LogFilter: Equatable {
 
     /// Error lines, and what a crashing chip prints without a level.
     private static func isError(_ line: LogBuffer.Line) -> Bool {
-        line.level == "E" || ["Guru Meditation", "abort()", "assert failed", "Backtrace:", "ESP_ERROR_CHECK failed"]
+        line.level == "E" || [Crash.marker, "Guru Meditation", "abort()", "assert failed", "Backtrace:", "ESP_ERROR_CHECK failed"]
             .contains { line.text.hasPrefix($0) }
     }
 }

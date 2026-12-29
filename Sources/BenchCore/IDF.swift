@@ -55,6 +55,25 @@ public struct IDF: Equatable {
         return result
     }
 
+    /// Runs one of the toolchain's programs and returns what it prints.
+    public func run(_ tool: String, _ arguments: [String]) throws -> String {
+        let environment = try environment()
+        let folders = (environment["PATH"] ?? "").split(separator: ":")
+        guard let found = folders.map({ "\($0)/\(tool)" }).first(where: FileManager.default.isExecutableFile(atPath:)) else {
+            throw FlashError("\(tool) is not in the ESP-IDF tools.")
+        }
+        let process = Process()
+        let pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: found)
+        process.arguments = arguments
+        process.standardOutput = pipe
+        try process.run()
+        let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { throw FlashError("\(tool) failed.") }
+        return output
+    }
+
     public func buildCommand(for project: Project) throws -> CommandRun {
         CommandRun(executable: URL(fileURLWithPath: python),
                    arguments: [path + "/tools/idf.py", "-C", project.folder.path, "-B", project.buildFolder.path, "build"],

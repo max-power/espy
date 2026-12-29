@@ -315,4 +315,33 @@ final class BenchCoreTests: XCTestCase {
         try store.delete(backup) { try FileManager.default.removeItem(at: $0) }
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: store.folder(for: "aa:bb").path), [])
     }
+
+    func testCrashReports() throws {
+        XCTAssertEqual(Crash.addresses(in: "Backtrace: 0x42008a19:0x3fc9a1b0 0x40376c6c:0x3fc9a1d0 |<-CORRUPTED"),
+                       ["0x42008a19", "0x40376c6c"])
+        XCTAssertEqual(Crash.addresses(in: "MEPC    : 0x42000b12  RA      : 0x42000b0e  SP      : 0x3fc8f000"),
+                       ["0x42000b12", "0x42000b0e"])
+        XCTAssertEqual(Crash.addresses(in: "I (12) app: 0x42008a19:0x3fc9a1b0"), [])
+        XCTAssertEqual(Crash.elfHash(in: "I (705) app_init: ELF file SHA256:  09E575c81f10555e..."), "09e575c81f10555e")
+        XCTAssertEqual(Crash.explain("0x1: main at /p/main/a.c:3\n (inlined by) f at /idf/c/b.c:9\n0x2: ?? ??:0\n",
+                                     folders: [("/p", ""), ("/idf", "esp-idf/")]),
+                       ["↳ 0x1: main at main/a.c:3", "↳ (inlined by) f at esp-idf/c/b.c:9",
+                        "↳ 0x2: not in this app (ROM, for example)"])
+
+        try write("build/project_description.json",
+                  Data(#"{"app_elf":"a.elf","monitor_toolprefix":"xtensa-esp32s3-elf-","project_path":"/p"}"#.utf8))
+        XCTAssertNil(CrashSymbols(buildFolder: folder.appendingPathComponent("build")))
+        try write("build/a.elf", Data("abc".utf8))
+        let symbols = try XCTUnwrap(CrashSymbols(buildFolder: folder.appendingPathComponent("build")))
+        XCTAssertEqual(symbols.tool, "xtensa-esp32s3-elf-addr2line")
+        XCTAssertTrue(symbols.matches(hash: "BA7816BF8"))
+        XCTAssertFalse(symbols.matches(hash: "09e575c81"))
+
+        var log = LogBuffer()
+        log.append(Data("Backtrace: x\nRebooting...\n".utf8))
+        log.insert(["↳ one", "↳ two"], after: 0)
+        XCTAssertEqual(log.lines.map(\.text), ["Backtrace: x", "↳ one", "↳ two", "Rebooting..."])
+        XCTAssertEqual(Set(log.lines.map(\.id)).count, 4)
+        XCTAssertTrue(log.lines.filter(LogFilter(severity: .errors).matches).map(\.text).contains("↳ one"))
+    }
 }

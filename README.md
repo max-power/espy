@@ -15,6 +15,8 @@ swift test
   are remembered by adapter; **Identify** reads their MAC.
 - **Choose Project** takes an ESP-IDF project (or its build folder). **Build** runs `idf.py build` with the
 - **Manage…** lists a board's backups with the app each one holds. Name them, restore one, or move one to the\n  Trash. Deleted backups stay readable there until you empty it.\n- **On board** shows the project and version the board runs. The button next to it reads them from the board,\n  which restarts it. Backups, restores and flashes from the app update them too.\n- **Build & Flash** asks once, builds, and flashes only if the build succeeds. Cancelling the build stops both.
+- **Crashes are decoded** in the monitor: under a backtrace it adds functions, files and line numbers from the
+  board's chosen project. It checks that the build is the one running, and says so if not.
 - The serial monitor has a **search** field (⌘F) and can show only **warnings** or **errors**. Errors include a
   crash's backtrace lines. **Copy** takes just the lines shown.
 - A **notification** says when a build, flash, backup or restore is done, if another app is in front. macOS asks

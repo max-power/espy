@@ -20,6 +20,19 @@ public struct LogBuffer {
 
     public init(limit: Int = 5000) { self.limit = limit }
 
+    /// How many lines were ever added; also the id the next one gets.
+    public var added: Int { nextID }
+
+    /// Puts lines of the app's own right after the line with this id, or at the end if it has gone.
+    public mutating func insert(_ texts: [String], after id: Int) {
+        var index = lines.firstIndex { $0.id == id }.map { $0 + 1 } ?? lines.count
+        for text in texts {
+            lines.insert(Line(id: nextID, text: text), at: index)
+            nextID += 1
+            index += 1
+        }
+    }
+
     /// The text received since the last line end.
     public var partial: String { Self.clean(pending) }
 

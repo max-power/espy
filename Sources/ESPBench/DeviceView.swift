@@ -482,7 +482,7 @@ struct MonitorView: View {
                     LazyVStack(alignment: .leading, spacing: 1) {
                         ForEach(shown) { line in
                             Text(highlighted(line.text))
-                                .foregroundStyle(color(line.level))
+                                .foregroundStyle(line.text.hasPrefix(Crash.marker) ? Color.accentColor : color(line.level))
                                 .textSelection(.enabled)
                         }
                         // An unfinished line cannot be filtered yet.
@@ -492,7 +492,7 @@ struct MonitorView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
                 }
-                .onChange(of: monitor?.log.lines.last?.id) {
+                .onChange(of: monitor?.log.added) {
                     if follow { proxy.scrollTo("end", anchor: .bottom) }
                 }
                 .onChange(of: filter) {

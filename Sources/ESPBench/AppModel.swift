@@ -70,12 +70,21 @@ final class Monitor {
         }
     }
 
+    /// Called for each line of a crash report that holds code addresses.
+    @ObservationIgnored var onCrash: ((LogBuffer.Line, [String]) -> Void)?
+
     func drain() {
         lock.lock()
         let data = incoming
         incoming.removeAll()
         lock.unlock()
-        if !data.isEmpty { log.append(data) }
+        if data.isEmpty { return }
+        let before = log.added
+        log.append(data)
+        for line in log.lines.suffix(log.added - before) {
+            let addresses = Crash.addresses(in: line.text)
+            if !addresses.isEmpty { onCrash?(line, addresses) }
+        }
     }
 
     func disconnect(_ reason: String) {
@@ -217,6 +226,12 @@ final class AppModel {
     func setMonitoring(_ on: Bool, for device: Device) {
         let monitor = monitors[device.id] ?? Monitor()
         monitors[device.id] = monitor
+        monitor.onCrash = { [weak self, weak monitor] line, addresses in
+            // The crash report goes on for a moment, and names the program's hash after the addresses.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                if let self, let monitor { self.decode(addresses, at: line.id, in: monitor, boardID: device.id) }
+            }
+        }
         monitor.wanted = on
         if !on {
             monitor.disconnect("stopped")
@@ -242,6 +257,41 @@ final class AppModel {
                 monitor.wanted = false
                 errorMessage = error.localizedDescription
             }
+        }
+    }
+
+    // MARK: Crash decoding
+
+    /// Adds file and line numbers under a crash, if the board's project was built into what is running.
+    private func decode(_ addresses: [String], at id: Int, in monitor: Monitor, boardID: String) {
+        func say(_ text: String) { monitor.log.insert([Crash.marker + text], after: id) }
+        guard let folder = store[boardID].buildFolder, let project = Project(URL(fileURLWithPath: folder)) else {
+            return say("Choose this board's project to decode the crash.")
+        }
+        guard let symbols = CrashSymbols(buildFolder: project.buildFolder) else {
+            return say("Build \(project.folder.lastPathComponent) to decode the crash.")
+        }
+        // Prefer the hash that ends this report; the one from booting will do.
+        let hashes = monitor.log.lines.compactMap { line in Crash.elfHash(in: line.text).map { (line.id, $0) } }
+        let hash = (hashes.first { $0.0 > id } ?? hashes.last)?.1
+        let idf = idf
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            var result: [String]
+            if let hash, !symbols.matches(hash: hash) {
+                result = [Crash.marker + "Not decoded: the board runs another build than the one in "
+                          + "\(project.folder.lastPathComponent). Build and flash it, then reproduce the crash."]
+            } else {
+                do {
+                    guard let idf else { throw FlashError("ESP-IDF was not found.") }
+                    let output = try idf.run(symbols.tool, ["-pfiaC", "-e", symbols.elf.path] + addresses)
+                    result = Crash.explain(output, folders: [(symbols.projectFolder, ""), (idf.path, "esp-idf/")])
+                    if hash == nil { result.append(Crash.marker + "Could not check that this build is what runs.") }
+                } catch {
+                    result = [Crash.marker + "Not decoded: \(error.localizedDescription)"]
+                }
+            }
+            DispatchQueue.main.async { monitor.log.insert(result, after: id) }
         }
     }
 

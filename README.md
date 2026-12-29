@@ -3,7 +3,7 @@
 A small Mac app for ESP32 boards: see what is plugged in, name each board, flash an ESP-IDF build and read its
 serial log. Flashing is done by Espressif's `esptool`, taken from your ESP-IDF installation.
 
-![ESPy showing a connected board: its project, backups and serial monitor](docs/screenshot.png)
+![ESPy showing a connected board: its details, project, backups and serial monitor](docs/screenshot.png)
 
 ```bash
 ./bundle.sh && open "ESPy.app"

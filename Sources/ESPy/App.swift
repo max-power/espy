@@ -9,6 +9,7 @@ struct ESPyApp: App {
             ContentView()
                 .environment(model)
                 .frame(minWidth: 760, minHeight: 480)
+                .onAppear { BoardColor.chosen.showInDock() }
         }
         .defaultSize(width: 960, height: 640)
         .windowToolbarStyle(.unified(showsTitle: false))

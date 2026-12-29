@@ -8,7 +8,7 @@ swift build -c release ${SWIFT_BUILD_FLAGS:-}
 app="ESPy.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp Icon/AppIcon.icns Scripts/read_flash.py "$app/Contents/Resources/"
+cp Icon/AppIcon.icns Icon/AppIcon-*.png Scripts/read_flash.py "$app/Contents/Resources/"
 cp .build/release/ESPy .build/release/espy-mcp "$app/Contents/MacOS/"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -28,8 +28,6 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 PLIST
 codesign --force --sign - "$app/Contents/MacOS/espy-mcp"
 codesign --force --sign - "$app"
-# After signing: the custom icon adds a file that codesign would reject.
-swift Icon/set-icon.swift "$app"
 echo "Built $PWD/$app"
 
 if [ "${1:-}" = "--install" ]; then

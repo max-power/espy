@@ -13,6 +13,7 @@ struct AboutButton: View {
 
 struct AboutView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(BoardColor.key) private var boardColor = BoardColor.green
     @State private var clicks = 0
     @State private var log: [String] = []
     /// Bumped to boot again.
@@ -26,8 +27,8 @@ struct AboutView: View {
             Button {
                 if awake { boot += 1 } else { clicks += 1 }
             } label: {
-                ChipFace(awake: awake)
-                    .frame(width: 112, height: 112)
+                ChipFace(awake: awake, board: boardColor)
+                    .frame(width: 144, height: 144)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -37,6 +38,7 @@ struct AboutView: View {
             Text("ESPy").font(.title.bold())
             Text("Version \(version)").font(.caption).foregroundStyle(.secondary)
             Text("Keeps an eye on your ESP32 boards.").font(.callout).foregroundStyle(.secondary)
+            swatches
             if awake { serial }
         }
         .padding(.horizontal, 24)
@@ -62,6 +64,29 @@ struct AboutView: View {
         }
     }
 
+    private var swatches: some View {
+        HStack(spacing: 10) {
+            ForEach(BoardColor.allCases, id: \.self) { color in
+                Button {
+                    boardColor = color
+                    color.showInDock()
+                } label: {
+                    Circle().fill(color.swatch)
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.18)))
+                        .frame(width: 16, height: 16)
+                        .padding(3)
+                        .overlay(Circle().strokeBorder(boardColor == color ? Color.accentColor : .clear, lineWidth: 2))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("\(color.rawValue.capitalized) circuit board")
+                .accessibilityLabel("\(color.rawValue.capitalized) circuit board")
+                .accessibilityAddTraits(boardColor == color ? .isSelected : [])
+            }
+        }
+        .padding(.top, 6)
+    }
+
     private var serial: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(log.enumerated()), id: \.offset) { _, line in
@@ -85,25 +110,25 @@ struct AboutView: View {
 /// The app icon. Once awake, the chip has eyes that follow the pointer and blink.
 private struct ChipFace: View {
     let awake: Bool
+    let board: BoardColor
     @State private var anchor = NSView()
-
-    /// The icon file itself: the system's copy may sit on a grey tile.
-    private static let icon = Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
-        .flatMap(NSImage.init(contentsOf:)) ?? NSApplication.shared.applicationIconImage!
 
     var body: some View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height)
+            // The chip's body on the icon, as in Icon/make-icon.swift.
+            let body = side * 460 * 0.98 / 1024
             ZStack {
-                Image(nsImage: Self.icon).resizable()
+                Image(nsImage: board.icon).resizable()
                 if awake {
-                    // Covers the bolt: the chip's body, placed as in Icon/make-icon.swift.
-                    RoundedRectangle(cornerRadius: side * 68 / 572)
+                    // Covers the bolt.
+                    Squircle()
                         .fill(LinearGradient(colors: [Color(red: 0.17, green: 0.20, blue: 0.31),
                                                       Color(red: 0.07, green: 0.08, blue: 0.16)],
                                              startPoint: .top, endPoint: .bottom))
-                        .frame(width: side * 460 / 572, height: side * 460 / 572)
-                    eyes(side: side)
+                        .overlay(Squircle().stroke(.white.opacity(0.14), lineWidth: side * 4 / 1024))
+                        .frame(width: body, height: body)
+                    eyes(chip: body)
                 }
             }
             .frame(width: side, height: side)
@@ -112,19 +137,19 @@ private struct ChipFace: View {
         .animation(.easeOut(duration: 0.2), value: awake)
     }
 
-    private func eyes(side: CGFloat) -> some View {
+    private func eyes(chip: CGFloat) -> some View {
         TimelineView(.periodic(from: .now, by: 1.0 / 30)) { context in
-            let look = lookAtPointer(reach: side * 0.05)
+            let look = lookAtPointer(reach: chip * 0.062)
             let blinking = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.7) < 0.13
-            HStack(spacing: side * 0.08) {
+            HStack(spacing: chip * 0.1) {
                 ForEach(0..<2, id: \.self) { _ in
                     ZStack {
                         Circle().fill(.white)
                         Circle().fill(.black)
-                            .frame(width: side * 0.12, height: side * 0.12)
+                            .frame(width: chip * 0.15, height: chip * 0.15)
                             .offset(x: look.width, y: look.height)
                     }
-                    .frame(width: side * 0.25, height: side * 0.25)
+                    .frame(width: chip * 0.31, height: chip * 0.31)
                     .scaleEffect(y: blinking ? 0.08 : 1)
                 }
             }
@@ -147,5 +172,21 @@ private struct ChipFace: View {
         let view: NSView
         func makeNSView(context: Context) -> NSView { view }
         func updateNSView(_ nsView: NSView, context: Context) {}
+    }
+}
+
+/// The chip's shape on the icon, as `squircle` draws it in Icon/make-icon.swift.
+private struct Squircle: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for step in 0..<360 {
+            let angle = CGFloat(step) / 360 * 2 * .pi
+            let (c, s) = (cos(angle), sin(angle))
+            let point = CGPoint(x: rect.midX + rect.width / 2 * copysign(pow(abs(c), 0.4), c),
+                                y: rect.midY + rect.height / 2 * copysign(pow(abs(s), 0.4), s))
+            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        path.closeSubpath()
+        return path
     }
 }

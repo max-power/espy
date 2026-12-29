@@ -73,7 +73,7 @@ swift test
 - Board names and last-flashed projects are in `~/Library/Application Support/ESPy/boards.json`.
 - Flash encryption is not supported.
 - The icon is drawn by `Icon/make-icon.swift`; run `swift Icon/make-icon.swift` after changing it.
-  `bundle.sh` also sets it as a custom Finder icon, so macOS does not put it on a grey tile.
+  The About window offers other board colors, which also change the Dock icon while ESPy runs.
 
 ## Coding agents
 

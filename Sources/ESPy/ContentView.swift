@@ -49,7 +49,7 @@ struct ContentView: View {
             // The toolbar's own background starts a few points left of the sidebar divider.
             .toolbarBackground(.hidden, for: .windowToolbar)
         }
-        .alert("ESPy", isPresented: Binding(
+        .alert("ESPY", isPresented: Binding(
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } })
         ) {

@@ -130,7 +130,7 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit("Cancelled."))
     name, baud, output = sys.argv[1], int(sys.argv[2]), sys.argv[3]
     esp = detect_chip(name)
-    # ESPy shows these; esptool's command line prints the same two lines.
+    # ESPY shows these; esptool's command line prints the same two lines.
     print(f"Chip type:          {esp.get_chip_description()}")
     print(f"Features:           {', '.join(esp.get_chip_features())}")
     print(f"MAC:                {':'.join(f'{byte:02x}' for byte in esp.read_mac())}")

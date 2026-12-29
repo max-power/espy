@@ -5,7 +5,7 @@ struct ESPyApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {
-        Window("ESPy", id: "main") {
+        Window("ESPY", id: "main") {
             ContentView()
                 .environment(model)
                 .frame(minWidth: 760, minHeight: 480)
@@ -18,7 +18,7 @@ struct ESPyApp: App {
             CommandGroup(replacing: .help) { AgentHelpButton() }
         }
 
-        Window("About ESPy", id: "about") {
+        Window("About ESPY", id: "about") {
             AboutView()
                 .environment(model)
         }

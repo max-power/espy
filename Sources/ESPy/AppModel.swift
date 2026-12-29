@@ -345,7 +345,7 @@ final class AppModel {
 
     func setPhoto(_ url: URL, for device: Device) {
         guard NSImage(contentsOf: url) != nil else {
-            errorMessage = "\(url.lastPathComponent) is not a picture ESPy can show."
+            errorMessage = "\(url.lastPathComponent) is not a picture ESPY can show."
             return
         }
         do {

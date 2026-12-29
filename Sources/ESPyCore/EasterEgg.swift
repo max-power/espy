@@ -9,7 +9,7 @@ public enum EasterEgg {
         let greeting = boards.isEmpty ? "no boards around. it gets lonely in here"
             : "\(boards.joined(separator: ", ")) \(boards.count == 1 ? "says" : "say") hi"
         return [
-            "I (0) boot: ESPy second stage bootloader",
+            "I (0) boot: ESPY second stage bootloader",
             "I (42) espy: found 1 curious human",
             "I (128) eyes: calibrating... 2 of 2",
             "I (256) boards: \(greeting)",

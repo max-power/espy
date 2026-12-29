@@ -2,12 +2,12 @@ import AppKit
 import ESPyCore
 import SwiftUI
 
-/// The "About ESPy" menu item.
+/// The "About ESPY" menu item.
 struct AboutButton: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("About ESPy") { openWindow(id: "about") }
+        Button("About ESPY") { openWindow(id: "about") }
     }
 }
 
@@ -33,9 +33,9 @@ struct AboutView: View {
             }
             .buttonStyle(.plain)
             .focusEffectDisabled()
-            .accessibilityLabel("ESPy icon")
+            .accessibilityLabel("ESPY icon")
             .padding(.bottom, 6)
-            Text("ESPy").font(.title.bold())
+            Text("ESPY").font(.title.bold())
             Text("Version \(version)").font(.caption).foregroundStyle(.secondary)
             Text("Keeps an eye on your ESP32 boards.").font(.callout).foregroundStyle(.secondary)
             swatches
@@ -58,7 +58,7 @@ struct AboutView: View {
         // The next visitor finds it asleep again. SwiftUI keeps a closed window's state, so this has
         // to listen for the close itself.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
-            guard (note.object as? NSWindow)?.title == "About ESPy" else { return }
+            guard (note.object as? NSWindow)?.title == "About ESPY" else { return }
             clicks = 0
             log = []
         }

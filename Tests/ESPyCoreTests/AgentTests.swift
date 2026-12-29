@@ -133,8 +133,8 @@ final class AgentTests: XCTestCase {
     }
 
     func testSetupTextSurvivesSpacesInThePath() {
-        XCTAssertEqual(AgentSetup.connect(server: "/Applications/ESPy.app/Contents/MacOS/espy-mcp"),
-                       "claude mcp add --scope user espy -- /Applications/ESPy.app/Contents/MacOS/espy-mcp")
+        XCTAssertEqual(AgentSetup.connect(server: "/Applications/ESPY.app/Contents/MacOS/espy-mcp"),
+                       "claude mcp add --scope user espy -- /Applications/ESPY.app/Contents/MacOS/espy-mcp")
         XCTAssertTrue(AgentSetup.connect(server: "/My Apps/espy-mcp").hasSuffix("-- '/My Apps/espy-mcp'"))
         XCTAssertTrue(AgentSetup.settings(server: "/My Apps/espy-mcp").contains("\"/My Apps/espy-mcp\""))
     }

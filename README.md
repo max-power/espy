@@ -1,4 +1,4 @@
-# <picture><source media="(prefers-color-scheme: dark)" srcset="docs/title-dark.png"><img src="docs/title.png" width="205" alt="ESPy"></picture>
+# <picture><source media="(prefers-color-scheme: dark)" srcset="docs/title-dark.png"><img src="docs/title.png" width="205" alt="ESPY"></picture>
 
 > *Espy* (ih-SPY) is an English verb for catching sight of something, especially something far off or partly
 > hidden.
@@ -6,7 +6,7 @@
 A small Mac app for ESP32 boards: see what is plugged in, name each board, flash an ESP-IDF build and read its
 serial log. Flashing is done by Espressif's `esptool`, taken from your ESP-IDF installation.
 
-![ESPy showing a connected board: its details, project, backups and serial monitor](docs/screenshot.png)
+![ESPY showing a connected board: its details, project, backups and serial monitor](docs/screenshot.png)
 
 ## Requirements
 
@@ -21,17 +21,20 @@ serial log. Flashing is done by Espressif's `esptool`, taken from your ESP-IDF i
 brew install max-power/tap/espy
 ```
 
-This builds ESPy from source and installs `esptool` with it. Then put the app in `/Applications` (run the same
+This builds ESPY from source and installs `esptool` with it. Then put the app in `/Applications` (run the same
 again after an upgrade):
 
 ```bash
-ditto "$(brew --prefix espy)/ESPy.app" /Applications/ESPy.app
+ditto "$(brew --prefix espy)/ESPY.app" /Applications/ESPY.app
 ```
+
+Coming from 0.2.2 or earlier, move the old `ESPy.app` in `/Applications` to the Trash first. Otherwise the copy
+keeps its old name and icon.
 
 ## Build from source
 
 ```bash
-./bundle.sh && open "ESPy.app"
+./bundle.sh && open "ESPY.app"
 ```
 
 To put it in `/Applications` (run again to update that copy):
@@ -48,7 +51,7 @@ swift test
 
 - Boards on Espressif's built-in USB are recognised by MAC without being restarted. Boards behind a USB-UART bridge
   are remembered by adapter; **Identify** reads their MAC.
-- Raspberry Pi boards (RP2040, RP2350) are listed as such. Only the serial monitor works for them; ESPy cannot
+- Raspberry Pi boards (RP2040, RP2350) are listed as such. Only the serial monitor works for them; ESPY cannot
   identify, flash or back them up.
 - **Choose Project** takes an ESP-IDF project (or its build folder). **Build** runs `idf.py build` with the
   installation selected in Espressif's installation manager; then **Flash** writes the result.
@@ -76,11 +79,11 @@ swift test
 - Board names and last-flashed projects are in `~/Library/Application Support/ESPy/boards.json`.
 - Flash encryption is not supported.
 - The icon is drawn by `Icon/make-icon.swift`; run `swift Icon/make-icon.swift` after changing it.
-  The About window offers other board colors, which also change the Dock icon while ESPy runs.
+  The About window offers other board colors, which also change the Dock icon while ESPY runs.
 
 ## Coding agents
 
-The app includes an MCP server, so an agent such as Claude Code can work with your boards. Put ESPy in `/Applications` first (`./bundle.sh --install`).
+The app includes an MCP server, so an agent such as Claude Code can work with your boards. Put ESPY in `/Applications` first (`./bundle.sh --install`).
 
 The same steps are in the app under **Help → Connecting Coding Agents**.
 
@@ -89,7 +92,7 @@ The same steps are in the app under **Help → Connecting Coding Agents**.
 For Claude Code, in all your projects:
 
 ```bash
-claude mcp add --scope user espy -- /Applications/ESPy.app/Contents/MacOS/espy-mcp
+claude mcp add --scope user espy -- /Applications/ESPY.app/Contents/MacOS/espy-mcp
 ```
 
 Check that it says "Connected", then start a new session:
@@ -103,12 +106,12 @@ Other MCP clients usually take this in their settings file:
 ```json
 {
   "mcpServers": {
-    "espy": { "command": "/Applications/ESPy.app/Contents/MacOS/espy-mcp" }
+    "espy": { "command": "/Applications/ESPY.app/Contents/MacOS/espy-mcp" }
   }
 }
 ```
 
-To have an agent flash through ESPy rather than on its own, say so in your project's instructions, such as `CLAUDE.md`:
+To have an agent flash through ESPY rather than on its own, say so in your project's instructions, such as `CLAUDE.md`:
 
 ```text
 Flash boards with the espy MCP server, not with idf.py flash. Check the result with its read_log.
@@ -124,9 +127,9 @@ claude mcp remove espy -s user
 
 In other clients, delete the `espy` entry and restart the client. A session that is already open may keep the server until it ends.
 
-Disconnecting takes ESPy's tools away, but an agent with a terminal can still run `idf.py` or `esptool` itself.
+Disconnecting takes ESPY's tools away, but an agent with a terminal can still run `idf.py` or `esptool` itself.
 
-You don't need to disconnect to use a board yourself: ESPy's serial monitor pauses while an agent uses it and reconnects afterwards. If ESPy keeps saying an agent is using a board, end that agent's session. Don't do that during a flash, which would leave the board half written.
+You don't need to disconnect to use a board yourself: ESPY's serial monitor pauses while an agent uses it and reconnects afterwards. If ESPY keeps saying an agent is using a board, end that agent's session. Don't do that during a flash, which would leave the board half written.
 
 ### What an agent can do
 

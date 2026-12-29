@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where ESPy keeps board names and backups.
+/// Where ESPY keeps board names and backups.
 public enum AppFolder {
     public static var url: URL {
         // For tests of the agent server, so that they leave the real data alone.

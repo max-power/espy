@@ -1,11 +1,11 @@
 #!/bin/sh
-# Builds "ESPy.app" next to this script. With --install, also copies it to /Applications.
+# Builds "ESPY.app" next to this script. With --install, also copies it to /Applications.
 set -eu
 cd "$(dirname "$0")"
 
 # SWIFT_BUILD_FLAGS is for packagers, such as --disable-sandbox inside Homebrew's own sandbox.
 swift build -c release ${SWIFT_BUILD_FLAGS:-}
-app="ESPy.app"
+app="ESPY.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Icon/AppIcon.icns Icon/AppIcon-*.png Scripts/read_flash.py "$app/Contents/Resources/"
@@ -18,7 +18,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>CFBundleExecutable</key><string>ESPy</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleIdentifier</key><string>local.espy</string>
-    <key>CFBundleName</key><string>ESPy</string>
+    <key>CFBundleName</key><string>ESPY</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.2.2</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
@@ -32,8 +32,8 @@ echo "Built $PWD/$app"
 
 if [ "${1:-}" = "--install" ]; then
     installed="/Applications/$app"
-    if pgrep -f "$installed/Contents/MacOS/ESPy( |\$)" >/dev/null; then
-        echo "Quit the installed ESPy first, then run this again." >&2
+    if pgrep -if "$installed/Contents/MacOS/ESPy( |\$)" >/dev/null; then
+        echo "Quit the installed ESPY first, then run this again." >&2
         exit 1
     fi
     # Only ever replace an earlier copy of this app.

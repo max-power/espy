@@ -13,7 +13,7 @@ struct AgentHelpButton: View {
 struct AgentHelpView: View {
     /// Where the server is in the copy of the app that is running.
     private let server = Bundle.main.executableURL?.deletingLastPathComponent()
-        .appendingPathComponent("espy-mcp").path ?? "/Applications/ESPy.app/Contents/MacOS/espy-mcp"
+        .appendingPathComponent("espy-mcp").path ?? "/Applications/ESPY.app/Contents/MacOS/espy-mcp"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -28,14 +28,14 @@ struct AgentHelpView: View {
             Text("Other MCP clients usually take this in their settings file:")
             CommandBox(text: AgentSetup.settings(server: server))
             if !server.hasPrefix("/Applications/") {
-                note("This copy of ESPy is not in Applications. If you move it, connect again.")
+                note("This copy of ESPY is not in Applications. If you move it, connect again.")
             }
 
             heading("Disconnect")
             Text("For Claude Code:")
             CommandBox(text: AgentSetup.disconnect)
             Text("In other clients, delete the espy entry and restart the client.")
-            note("An open session may keep ESPy's tools until it ends. An agent with a terminal can still run "
+            note("An open session may keep ESPY's tools until it ends. An agent with a terminal can still run "
                  + "idf.py itself.")
 
             heading("While an agent works")

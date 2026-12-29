@@ -25,7 +25,7 @@ struct BoardCard: View {
                 Spacer()
             }
             Divider()
-            Text("Not an ESP32, so ESPy cannot identify, flash or back it up. The serial monitor works.")
+            Text("Not an ESP32, so ESPY cannot identify, flash or back it up. The serial monitor works.")
                 .font(.callout)
         }
         .card()
@@ -125,7 +125,7 @@ struct BoardCard: View {
 
     private func drawing(_ shape: BoardShape) -> BoardDrawing {
         BoardDrawing(shape: shape,
-                     screen: record.erased == nil ? record.firmware?.project ?? "ESPy" : "",
+                     screen: record.erased == nil ? record.firmware?.project ?? "ESPY" : "",
                      chip: record.hardware?.chip ?? "ESP32")
     }
 

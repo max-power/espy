@@ -4,7 +4,7 @@ import SwiftUI
 /// A drawing of a kind of board. The screen or module shows what is known about this one.
 struct BoardDrawing: View {
     let shape: BoardShape
-    var screen = "ESPy"
+    var screen = "ESPY"
     var chip = "ESP32"
 
     static let size = CGSize(width: 120, height: 132)

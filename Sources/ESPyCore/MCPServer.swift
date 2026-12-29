@@ -90,7 +90,7 @@ public struct MCPServer {
             tool("flash", "Writes a built ESP-IDF project to a board. Backs the board up first if it has no "
                  + "backup, or is about to get a different project.",
                  ["board": board,
-                  "project": ["type": "string", "description": "Project or build folder. Default: the one chosen in ESPy."],
+                  "project": ["type": "string", "description": "Project or build folder. Default: the one chosen in ESPY."],
                   "replacing": ["type": "string", "description": "Needed when the board runs another project: that "
                                 + "project's name. Only set it after the user has agreed."]],
                  required: ["board"]),

@@ -182,7 +182,7 @@ public struct AgentTools {
             if claim != nil { break }
             Thread.sleep(forTimeInterval: 0.1)
         }
-        guard let claim else { throw FlashError("ESPy or another agent is busy with this board. Try again later.") }
+        guard let claim else { throw FlashError("ESPY or another agent is busy with this board. Try again later.") }
         defer { withExtendedLifetime(claim) {} }
         try waitForPort(device.port)
         return try work()

@@ -5,6 +5,14 @@ serial log. Flashing is done by Espressif's `esptool`, taken from your ESP-IDF i
 
 ![ESPy showing a connected board: its details, project, backups and serial monitor](docs/screenshot.png)
 
+## Requirements
+
+- macOS 14 or later
+- Xcode 26 or later, or its command line tools, to build the app
+- ESP-IDF, installed with Espressif's installation manager, for building and flashing
+
+## Build and install
+
 ```bash
 ./bundle.sh && open "ESPy.app"
 ```

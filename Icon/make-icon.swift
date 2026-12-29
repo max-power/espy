@@ -131,6 +131,9 @@ iconutil.arguments = ["-c", "icns", set.path, "-o", folder.appendingPathComponen
 try iconutil.run()
 iconutil.waitUntilExit()
 
+// The README shows the icon beside its title. Taken before the colours change below.
+try png(256).write(to: folder.appendingPathComponent("../docs/icon.png").standardized)
+
 // The names match BoardColor in Sources/ESPy/BoardColor.swift.
 for (name, colors, pins) in [("yellow", (top: 0xF5C324, bottom: 0xC98A00), silver),
                              ("red", (top: 0xC8392F, bottom: 0x7C1C18), gold),

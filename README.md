@@ -1,4 +1,4 @@
-# ESPy
+# <img src="docs/icon.png" width="48" align="center" alt=""> ESPy
 
 A small Mac app for ESP32 boards: see what is plugged in, name each board, flash an ESP-IDF build and read its
 serial log. Flashing is done by Espressif's `esptool`, taken from your ESP-IDF installation.

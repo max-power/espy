@@ -12,5 +12,17 @@ struct ESPyApp: App {
         }
         .defaultSize(width: 960, height: 640)
         .windowToolbarStyle(.unified(showsTitle: false))
+        .commands {
+            CommandGroup(replacing: .appInfo) { AboutButton() }
+        }
+
+        Window("About ESPy", id: "about") {
+            AboutView()
+                .environment(model)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        // Only the menu item above opens it.
+        .commandsRemoved()
     }
 }

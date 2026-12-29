@@ -387,4 +387,16 @@ final class ESPyCoreTests: XCTestCase {
         XCTAssertEqual(lines.dropFirst().map { String($0.dropFirst(14)) }, ["after", "unfinished", "— unplugged —"])
         XCTAssertNil(recorder.failure)
     }
+
+    func testEasterEgg() {
+        XCTAssertTrue(EasterEgg.bootLog(boards: ["Bruto K10"]).contains { $0.hasSuffix("Bruto K10 says hi") })
+        XCTAssertTrue(EasterEgg.bootLog(boards: ["A", "B"]).contains { $0.hasSuffix("A, B say hi") })
+        XCTAssertTrue(EasterEgg.bootLog(boards: []).contains { $0.contains("lonely") })
+
+        let far = EasterEgg.gaze(dx: 3000, dy: 4000, reach: 5)
+        XCTAssertEqual(far.x, 3, accuracy: 0.001)
+        XCTAssertEqual(far.y, 4, accuracy: 0.001)
+        XCTAssertEqual(EasterEgg.gaze(dx: 75, dy: 0, reach: 6).x, 3, accuracy: 0.001)
+        XCTAssertEqual(EasterEgg.gaze(dx: 0, dy: 0, reach: 6).x, 0)
+    }
 }

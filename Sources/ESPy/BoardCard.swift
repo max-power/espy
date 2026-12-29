@@ -50,6 +50,7 @@ struct BoardCard: View {
                     Button { model.identify(device, baud: baud) } label: {
                         Label("Identify", systemImage: "cpu")
                     }
+                    .hoverHighlight()
                     .help("Read the chip and firmware from the board. Restarts it.")
                     .disabled(model.isBusy(device))
                 }

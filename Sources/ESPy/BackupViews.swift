@@ -63,7 +63,7 @@ struct BackupView: View {
                         NSWorkspace.shared.activateFileViewerSelecting([newest.url])
                     }
                 }
-                IconButton(title: "Erase the whole flash…", systemImage: "eraser") { erasing = true }
+                IconButton(title: "Erase the whole flash…", systemImage: "eraser", destructive: true) { erasing = true }
                     .disabled(model.isBusy(device))
             }
             Divider()
@@ -142,7 +142,7 @@ private struct BackupRow: View {
             Spacer(minLength: 0)
             IconButton(title: "Restore…", systemImage: "arrow.counterclockwise", action: restore)
                 .disabled(model.isBusy(device))
-            IconButton(title: "Move to Trash", systemImage: "trash", action: delete)
+            IconButton(title: "Move to Trash", systemImage: "trash", destructive: true, action: delete)
                 .disabled(model.isBusy(device))
         }
         // Read once, not each time the row is drawn.

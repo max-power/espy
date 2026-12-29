@@ -27,6 +27,7 @@ struct DeviceView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .hoverHighlight()
                 }
             }
             .padding(8)
@@ -161,6 +162,7 @@ struct DeviceView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .hoverHighlight(outset: 4)
             .help("Rename")
                 .popover(isPresented: $renaming, arrowEdge: .bottom) {
                     TextField("Name this board", text: Binding(
@@ -287,6 +289,7 @@ struct FlashView: View {
                     Label("Choose Project…", systemImage: "folder")
                 }
                 .fixedSize()
+                .hoverHighlight()
             } else {
                 actionButtons
             }
@@ -324,6 +327,7 @@ struct FlashView: View {
             Label("Build", systemImage: "hammer")
         }
         .fixedSize()
+        .hoverHighlight()
         .disabled(model.project(device) == nil)
         .help("Run idf.py build. Does not touch the board.")
         Button {
@@ -333,6 +337,7 @@ struct FlashView: View {
             Label("Flash…", systemImage: "bolt")
         }
         .fixedSize()
+        .hoverHighlight()
         .disabled(!canFlash)
         .help("Flash the last build")
     }
@@ -420,12 +425,13 @@ struct OperationView: View {
                 IconButton(title: showOutput ? "Hide output" : "Show output", systemImage: "eye",
                            active: showOutput) { showOutput.toggle() }
                     .accessibilityValue(showOutput ? "Expanded" : "Collapsed")
-                IconButton(title: "Copy output", systemImage: "doc.on.doc") {
+                IconButton(title: "Copy output", systemImage: "doc.on.doc", flashes: true) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(operation.output.joined(separator: "\n"), forType: .string)
                 }
                 if operation.state == .running {
                     Button("Cancel", action: cancel)
+                        .hoverHighlight()
                 } else {
                     IconButton(title: "Close", systemImage: "xmark", action: close)
                 }
@@ -525,7 +531,9 @@ struct MonitorView: View {
                 Circle().fill(.green).frame(width: 7, height: 7).help("Connected")
             }
             if let file = monitor?.recording {
-                Text("● Recording to \(file.lastPathComponent)")
+                // The same dot as "connected", not a text bullet, so the two match.
+                Circle().fill(.red).frame(width: 7, height: 7)
+                Text("Recording to \(file.lastPathComponent)")
                     .font(.caption).foregroundStyle(.red)
                     .lineLimit(1).truncationMode(.middle)
                     .help(file.path)
@@ -552,7 +560,8 @@ struct MonitorView: View {
                 }
             }
             IconButton(title: wanted ? "Stop monitor" : "Start monitor",
-                       systemImage: wanted ? "stop.fill" : "play.fill") {
+                       systemImage: wanted ? "stop.fill" : "play.fill",
+                       active: wanted) {
                 model.setMonitoring(!wanted, for: device)
             }
             if open {
@@ -569,12 +578,12 @@ struct MonitorView: View {
                 IconButton(title: "Follow new lines", systemImage: "arrow.down.to.line", active: follow) {
                     follow.toggle()
                 }
-                IconButton(title: filter.isActive ? "Copy shown lines" : "Copy log", systemImage: "doc.on.doc") {
+                IconButton(title: filter.isActive ? "Copy shown lines" : "Copy log", systemImage: "doc.on.doc", flashes: true) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(filter.isActive ? shown.map(\.text).joined(separator: "\n")
                                                    : monitor?.log.text ?? "", forType: .string)
                 }
-                IconButton(title: "Clear log", systemImage: "trash") { monitor?.log.clear() }
+                IconButton(title: "Clear log", systemImage: "trash", destructive: true) { monitor?.log.clear() }
             }
         }
         .padding(.horizontal, 12)

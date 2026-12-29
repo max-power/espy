@@ -15,19 +15,77 @@ struct IconButton: View {
     let title: String
     let systemImage: String
     var active = false
+    /// Lights up for a moment after a press, for actions that show nothing else.
+    var flashes = false
+    /// Turns red under the mouse, for what deletes or erases.
+    var destructive = false
     let action: () -> Void
+    @State private var flashing = false
+    @State private var flash: Task<Void, Never>?
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var enabled
 
     var body: some View {
-        Button(action: action) {
+        let lit = active || flashing
+        Button {
+            action()
+            if flashes { light() }
+        } label: {
             Label(title, systemImage: systemImage)
                 .labelStyle(.iconOnly)
-                .foregroundStyle(active ? Color.accentColor : Color.secondary)
+                .foregroundStyle(destructive && hovering && enabled ? Color.red : lit ? Color.accentColor : Color.secondary)
                 .frame(width: 26, height: 22)
-                .background(active ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .background(lit ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
+        .hoverHighlight(destructive: destructive)
+        .onContinuousHover { phase in
+            if case .active = phase { hovering = true } else { hovering = false }
+        }
         .help(title)
+    }
+
+    private func light() {
+        flash?.cancel()
+        flashing = true
+        flash = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            // A second press starts the time again.
+            if !Task.isCancelled { flashing = false }
+        }
+    }
+}
+
+/// The tint under the mouse, for buttons macOS gives no hover state of its own.
+private struct HoverHighlight: ViewModifier {
+    let outset: CGFloat
+    let destructive: Bool
+    @Environment(\.isEnabled) private var enabled
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        let lit = hovering && enabled
+        content
+            .overlay {
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(destructive ? Color.red.opacity(lit ? 0.14 : 0) : Color.primary.opacity(lit ? 0.07 : 0))
+                    .padding(-outset)
+                    .allowsHitTesting(false)
+            }
+            // Not `onHover`: with it the board's name in the title bar showed tinted as soon as the
+            // window opened. This only reacts to a mouse that moves.
+            .onContinuousHover { phase in
+                if case .active = phase { hovering = true } else { hovering = false }
+            }
+    }
+}
+
+extension View {
+    /// Tints a button while the mouse is over it. Goes before `.disabled`, so a disabled button stays plain.
+    /// `outset` widens the tint around a bare label without moving it.
+    func hoverHighlight(outset: CGFloat = 0, destructive: Bool = false) -> some View {
+        modifier(HoverHighlight(outset: outset, destructive: destructive))
     }
 }
 

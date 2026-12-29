@@ -72,3 +72,17 @@ struct HeaderButtonStyle: ButtonStyle {
         }
     }
 }
+
+extension View {
+    /// Shows the up and down resize pointer while the mouse is over this.
+    @ViewBuilder
+    func resizePointer() -> some View {
+        if #available(macOS 15.0, *) {
+            pointerStyle(.rowResize)
+        } else {
+            onHover { inside in
+                if inside { NSCursor.resizeUpDown.push() } else { NSCursor.pop() }
+            }
+        }
+    }
+}

@@ -514,6 +514,7 @@ struct MonitorView: View {
             IconButton(title: open ? "Close the monitor" : "Open the monitor",
                        systemImage: open ? "chevron.down" : "chevron.up") { open.toggle() }
             Label("Serial monitor", systemImage: "terminal").font(.headline).fixedSize()
+                .resizePointer()
             if monitor?.connected == true {
                 Circle().fill(.green).frame(width: 7, height: 7).help("Connected")
             }
@@ -524,15 +525,17 @@ struct MonitorView: View {
                     .help(file.path)
             }
             if open {
-                Spacer()
+                Color.clear.contentShape(Rectangle()).resizePointer()
             } else {
                 // Closed, the bar still says what the board said last.
                 let last = monitor?.log.partial.isEmpty == false ? monitor?.log.partial : all.last?.text
                 Text(last ?? "")
                     .font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 6)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .resizePointer()
                 let errors = all.count { $0.level == "E" }
                 if errors > 0 {
                     Text("\(errors) \(errors == 1 ? "error" : "errors")")
@@ -573,9 +576,6 @@ struct MonitorView: View {
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { open.toggle() }
         .gesture(resize)
-        .onHover { inside in
-            if inside { NSCursor.resizeUpDown.push() } else { NSCursor.pop() }
-        }
     }
 
     /// Dragging the bar pulls the monitor up or pushes it down, and all the way down closes it.

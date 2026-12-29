@@ -48,3 +48,7 @@ swift test
 - Flash encryption is not supported.
 - The icon is drawn by `Icon/make-icon.swift`; run `swift Icon/make-icon.swift` after changing it.
   `bundle.sh` also sets it as a custom Finder icon, so macOS does not put it on a grey tile.
+
+## License
+
+[MIT](LICENSE)

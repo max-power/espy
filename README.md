@@ -1,0 +1,30 @@
+# ESP Bench
+
+A small Mac app for ESP32 boards: see what is plugged in, name each board, flash an ESP-IDF build and read its
+serial log. Flashing is done by Espressif's `esptool`, taken from your ESP-IDF installation.
+
+```bash
+./bundle.sh && open "ESP Bench.app"
+```
+
+```bash
+swift test
+```
+
+- Boards on Espressif's built-in USB are recognised by MAC without being restarted. Boards behind a USB-UART bridge
+  are remembered by adapter; **Identify** reads their MAC.
+- **Choose Project** takes an ESP-IDF project (or its build folder). **Build** runs `idf.py build` with the
+- **Manage…** lists a board's backups with the app each one holds. Name them, restore one, or move one to the\n  Trash. Deleted backups stay readable there until you empty it.\n- **On board** shows the project and version the board runs. The button next to it reads them from the board,\n  which restarts it. Backups, restores and flashes from the app update them too.\n- **Build & Flash** asks once, builds, and flashes only if the build succeeds. Cancelling the build stops both.
+- The serial monitor has a **search** field (⌘F) and can show only **warnings** or **errors**. Errors include a
+  crash's backtrace lines. **Copy** takes just the lines shown.
+- A **notification** says when a build, flash, backup or restore is done, if another app is in front. macOS asks
+  for permission the first time.
+  installation selected in Espressif's installation manager; then **Flash** writes the result.
+- **Back Up** saves a board's whole flash (settings and any passwords included) under
+  `~/Library/Application Support/ESP Bench/Backups/`; **Restore** writes one back to the same board.
+  The reading is done by `Scripts/read_flash.py`: `esptool read-flash` can stall on built-in USB, depending on
+  what is in the flash.
+- Board names and last-flashed projects are in `~/Library/Application Support/ESP Bench/boards.json`.
+- Flash encryption is not supported.
+- The icon is drawn by `Icon/make-icon.swift`; run `swift Icon/make-icon.swift` after changing it.
+  `bundle.sh` also sets it as a custom Finder icon, so macOS does not put it on a grey tile.

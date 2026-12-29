@@ -3,6 +3,9 @@ import SwiftUI
 
 /// The board itself: its picture and what is known about it.
 struct BoardCard: View {
+    /// The picture is hidden for now.
+    static let showsPicture = false
+
     @Environment(AppModel.self) private var model
     let device: Device
     @AppStorage("baud") private var baud = 460_800
@@ -12,10 +15,12 @@ struct BoardCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 18) {
-            Button { choosing = true } label: { picture }
-                .buttonStyle(.plain)
-                .help("Change the picture")
-                .popover(isPresented: $choosing, arrowEdge: .bottom) { chooser }
+            if Self.showsPicture {
+                Button { choosing = true } label: { picture }
+                    .buttonStyle(.plain)
+                    .help("Change the picture")
+                    .popover(isPresented: $choosing, arrowEdge: .bottom) { chooser }
+            }
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     Text(record.hardware?.chip ?? device.kind).font(.headline)
@@ -26,10 +31,10 @@ struct BoardCard: View {
                             .background(.quaternary, in: Capsule())
                     }
                     Spacer()
-                    IconButton(title: "Read the chip and firmware from the board. Restarts it.",
-                               systemImage: "arrow.clockwise") {
-                        model.readFirmware(device, baud: baud)
+                    Button { model.identify(device, baud: baud) } label: {
+                        Label("Identify", systemImage: "cpu")
                     }
+                    .help("Read the chip and firmware from the board. Restarts it.")
                     .disabled(model.isBusy(device))
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .topLeading)],
@@ -43,7 +48,7 @@ struct BoardCard: View {
                     }
                 }
                 if record.hardware?.chip == nil {
-                    Text("Press the arrow to read the chip from the board.")
+                    Text("Identify reads the chip from the board.")
                         .font(.caption).foregroundStyle(.tertiary)
                 }
             }
@@ -64,6 +69,8 @@ struct BoardCard: View {
             facts.append(Fact(label: "ESP-IDF", value: found.idfVersion))
         }
         let hardware = record.hardware
+        // The header shows the MAC of a board on its own USB; an adapter's board needs it here.
+        if device.mac == nil, let mac = hardware?.mac { facts.append(Fact(label: "MAC", value: mac)) }
         let optional = [("Flash", hardware?.flash), ("PSRAM", hardware?.psram), ("Clock", hardware?.clock),
                         ("Cores", hardware?.cores), ("Wireless", hardware?.wireless)]
         facts += optional.compactMap { label, value in value.map { Fact(label: label, value: $0, help: $0) } }

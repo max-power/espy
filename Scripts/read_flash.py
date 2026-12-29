@@ -133,6 +133,7 @@ def main():
     # ESPy shows these; esptool's command line prints the same two lines.
     print(f"Chip type:          {esp.get_chip_description()}")
     print(f"Features:           {', '.join(esp.get_chip_features())}")
+    print(f"MAC:                {':'.join(f'{byte:02x}' for byte in esp.read_mac())}")
     esp = run_stub(esp)
     if baud > 115200:
         esp.change_baud(baud)

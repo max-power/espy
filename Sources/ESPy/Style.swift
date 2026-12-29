@@ -30,3 +30,15 @@ struct IconButton: View {
         .help(title)
     }
 }
+
+/// A title bar button: the icon with its name in small letters underneath.
+struct UnderIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(spacing: 2) {
+            configuration.icon.font(.system(size: 14)).frame(height: 17)
+            configuration.title.font(.system(size: 10))
+        }
+        .fixedSize()
+        .padding(.horizontal, 3)
+    }
+}

@@ -146,6 +146,21 @@ final class AppModel {
     /// A downloaded firmware waiting for the user's yes.
     var offered: (boardID: String, file: FirmwareFile)?
 
+    /// What Build & Flash is about to do, while it asks. The name is missing if the project was never built.
+    struct PendingBuild {
+        let boardID: String
+        let folder: String
+        let project: String?
+    }
+
+    var pendingBuild: PendingBuild?
+
+    func askToBuildAndFlash(_ device: Device) {
+        guard let project = project(device) else { return }
+        let plan = try? FlashPlan.load(from: project.folder)
+        pendingBuild = PendingBuild(boardID: device.id, folder: project.folder.lastPathComponent, project: plan?.project)
+    }
+
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private let notifier = Notifier()
 
@@ -246,11 +261,11 @@ final class AppModel {
     /// A project folder or a .bin dropped on a board's page.
     func drop(_ urls: [URL], on device: Device) -> Bool {
         guard urls.count == 1, let url = urls.first, url.isFileURL else {
-            errorMessage = "Drop one project folder, .bin file or picture."
+            errorMessage = "Drop one project folder or one .bin file."
             return false
         }
         // A picture does not touch the board, so it is welcome while the board is busy.
-        if UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true {
+        if BoardCard.showsPicture, UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true {
             setPhoto(url, for: device)
             return true
         }
@@ -263,7 +278,7 @@ final class AppModel {
         } else if url.pathExtension.lowercased() == "bin" {
             offer(url, to: device)
         } else {
-            errorMessage = "Drop a project folder, a .bin file or a picture."
+            errorMessage = "Drop a project folder or a .bin file."
         }
         return true
     }
@@ -638,7 +653,12 @@ final class AppModel {
     }
 
     /// Asks the chip for its MAC and type. This restarts the board.
-    func identify(_ device: Device) {
+    /// Reads the chip and, with ESP-IDF's Python, the firmware too. Restarts the board.
+    func identify(_ device: Device, baud: Int) {
+        if Bundle.main.url(forResource: "read_flash", withExtension: "py") != nil, esptool?.prefix.first == "-m" {
+            readFirmware(device, baud: baud)
+            return
+        }
         runEsptool(on: device, title: "Identifying",
                    arguments: ["--port", device.port, "flash-id"])
     }

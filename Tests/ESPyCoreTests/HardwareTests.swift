@@ -19,6 +19,7 @@ final class HardwareTests: XCTestCase {
         XCTAssertEqual(hardware.cores, "Dual Core + LP Core")
         XCTAssertEqual(hardware.wireless, "Wi-Fi, BT 5 (LE)")
         XCTAssertEqual(hardware.flash, "16 MB")
+        XCTAssertEqual(hardware.mac, "aa:bb:cc:dd:ee:ff")
         XCTAssertFalse(hardware.read("Chip type:          ESP32-S3 (QFN56) (revision v0.2)"))
     }
 

@@ -9,6 +9,7 @@ public struct Hardware: Codable, Equatable {
     public var clock: String?
     public var cores: String?
     public var wireless: String?
+    public var mac: String?
 
     public init() {}
 
@@ -37,6 +38,8 @@ public struct Hardware: Codable, Equatable {
             cores = features.first { $0.contains("Core") }
             let radios = features.filter { $0.hasPrefix("Wi-Fi") || $0.hasPrefix("BT") || $0.contains("802.15.4") }
             wireless = radios.isEmpty ? nil : radios.joined(separator: ", ")
+        } else if let text = value("MAC:") {
+            mac = text.lowercased()
         } else if let text = value("Detected flash size:") {
             flash = Self.spaced(text)
         }

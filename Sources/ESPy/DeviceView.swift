@@ -5,31 +5,81 @@ struct DeviceView: View {
     @Environment(AppModel.self) private var model
     let device: Device
     @State private var renaming = false
-    @State private var cardsHeight: CGFloat = 0
+    @AppStorage("baud") private var baud = 460_800
     @State private var dropping = false
+    @State private var operationHeight: CGFloat = 0
+    @State private var listingBackups = false
+    /// The backup picked from the header's list, and the one being asked about.
+    @State private var picked: Backup?
+    @State private var restoring: Backup?
+
+    private func backupChoice(_ backups: [Backup]) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(backups) { backup in
+                    Button {
+                        picked = backup
+                        listingBackups = false
+                    } label: {
+                        Text(backup.title)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(8)
+        }
+        .frame(width: 260)
+        .frame(maxHeight: 260)
+        // Ask only once the list has gone, or the question does not show.
+        .onDisappear {
+            restoring = picked
+            picked = nil
+        }
+    }
+
+    private var operationSpace: CGFloat {
+        model.operations[device.id] == nil ? 0 : operationHeight
+    }
+
+    @ViewBuilder
+    private var operationPanel: some View {
+        if let operation = model.operations[device.id] {
+            OperationView(operation: operation,
+                          cancel: { model.cancel(device) },
+                          close: { model.dismissOperation(device) })
+                .frame(maxWidth: 520)
+                .shadow(color: .black.opacity(0.18), radius: 14, y: 4)
+                .padding(12)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { operationHeight = $0 }
+                // A new job starts with its output closed.
+                .id(ObjectIdentifier(operation))
+        }
+    }
 
     var body: some View {
-        // The page scrolls when the window is too short; otherwise the monitor fills what the cards leave.
+        // The cards scroll; the monitor sits below them and can be pulled up over them.
         GeometryReader { page in
-            ScrollView {
-                VStack(spacing: 14) {
+            VStack(spacing: 0) {
+                ScrollView {
                     VStack(spacing: 14) {
                         BoardCard(device: device)
                         FlashView(device: device)
                         BackupView(device: device)
-                        if let operation = model.operations[device.id] {
-                            OperationView(operation: operation,
-                                          cancel: { model.cancel(device) },
-                                          close: { model.dismissOperation(device) })
-                        }
                     }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardsHeight = $0 }
-                    MonitorView(device: device)
-                        .frame(height: max(240, page.size.height - cardsHeight - 14 - 32))
+                    .padding(16)
+                    // Room to scroll the last card out from under the progress panel.
+                    .padding(.bottom, operationSpace)
                 }
-                .padding(16)
+                // Progress floats here, above the monitor's bar, so that nothing on the page moves.
+                .overlay(alignment: .bottom) { operationPanel }
+                // The monitor leaves the panel its room when it is pulled all the way up.
+                MonitorView(device: device, available: page.size.height - operationSpace)
             }
         }
+        .restoreDialog($restoring, device: device, model: model, baud: baud)
         .dropDestination(for: URL.self) { urls, _ in model.drop(urls, on: device) } isTargeted: { dropping = $0 }
         .overlay {
             if dropping {
@@ -48,16 +98,30 @@ struct DeviceView: View {
                 ToolbarItem { Spacer() }
             }
             ToolbarItemGroup(placement: .primaryAction) {
-                Button { model.identify(device) } label: {
-                    Label("Identify", systemImage: "cpu").labelStyle(.titleAndIcon)
-                }
-                .help("Read the chip, flash size and MAC. Restarts the board.")
-                .disabled(model.isBusy(device))
                 Button { model.restart(device) } label: {
-                    Label("Restart", systemImage: "arrow.clockwise").labelStyle(.titleAndIcon)
+                    Label("Restart", systemImage: "arrow.clockwise").labelStyle(UnderIconLabelStyle())
                 }
                 .help("Restart the board")
                 .disabled(model.isBusy(device))
+                Button { model.backUp(device, baud: baud) } label: {
+                    Label("Back Up", systemImage: "arrow.down.doc").labelStyle(UnderIconLabelStyle())
+                }
+                .help("Save the whole flash to a file. Restarts the board.")
+                .disabled(model.isBusy(device))
+                let backups = model.backupList(device)
+                // A button and a list, not a menu: macOS would not put a menu's name under its icon.
+                Button { listingBackups = true } label: {
+                    Label("Restore", systemImage: "arrow.counterclockwise").labelStyle(UnderIconLabelStyle())
+                }
+                .help(backups.isEmpty ? "There is no backup of this board yet" : "Write a backup back to the board")
+                .disabled(model.isBusy(device) || backups.isEmpty)
+                .popover(isPresented: $listingBackups, arrowEdge: .bottom) { backupChoice(backups) }
+                Button { model.askToBuildAndFlash(device) } label: {
+                    Label("Build & Flash…", systemImage: "bolt.fill").labelStyle(UnderIconLabelStyle())
+                }
+                .help(model.project(device) == nil ? "Choose a project first"
+                      : "Build, then flash if the build succeeds")
+                .disabled(model.isBusy(device) || model.project(device) == nil)
             }
             // An empty item, so that the buttons end where the cards do.
             if #available(macOS 26.0, *) {
@@ -102,7 +166,7 @@ struct DeviceView: View {
                     }
                 }
         }
-        .frame(width: 260, alignment: .leading)
+        .frame(width: 215, alignment: .leading)
         .padding(.leading, 12)
         .padding(.trailing, 6)
     }
@@ -113,12 +177,9 @@ struct FlashView: View {
     let device: Device
     @AppStorage("baud") private var baud = 460_800
     @State private var pending: FlashPlan?
-    @State private var pendingBuild: PendingBuild?
 
-    /// What Build & Flash is about to do. The name is missing if the project was never built.
-    private struct PendingBuild {
-        let folder: String
-        let project: String?
+    private var pendingBuild: AppModel.PendingBuild? {
+        model.pendingBuild?.boardID == device.id ? model.pendingBuild : nil
     }
 
     private var plan: Result<FlashPlan, Error>? {
@@ -179,7 +240,7 @@ struct FlashView: View {
         }
         .confirmationDialog(
             "Build and flash \(pendingBuild?.project ?? pendingBuild?.folder ?? "") to \(model.name(device))?",
-            isPresented: Binding(get: { pendingBuild != nil }, set: { if !$0 { pendingBuild = nil } }),
+            isPresented: Binding(get: { pendingBuild != nil }, set: { if !$0 { model.pendingBuild = nil } }),
             presenting: pendingBuild
         ) { build in
             Button("Build & Flash", role: .destructive) {
@@ -225,7 +286,8 @@ struct FlashView: View {
         Picker("Baud", selection: $baud) {
             ForEach([115_200, 460_800, 921_600], id: \.self) { Text(String($0)).tag($0) }
         }
-        .fixedSize()
+        // A set width: left to size itself, it shrinks to one digit in a narrow window.
+        .frame(width: 130)
     }
 
     @ViewBuilder
@@ -245,18 +307,6 @@ struct FlashView: View {
         .fixedSize()
         .disabled(!canFlash)
         .help("Flash the last build")
-        Button {
-            guard let project = model.project(device) else { return }
-            var name: String?
-            if case .success(let fresh) = plan { name = fresh.project }
-            pendingBuild = PendingBuild(folder: project.folder.lastPathComponent, project: name)
-        } label: {
-            Label("Build & Flash…", systemImage: "bolt.fill")
-        }
-        .buttonStyle(.borderedProminent)
-        .fixedSize()
-        .disabled(model.project(device) == nil)
-        .help("Build, then flash if the build succeeds")
     }
 
     @ViewBuilder
@@ -312,7 +362,7 @@ struct FlashView: View {
         return text
     }
 
-    private func confirmation(_ build: PendingBuild) -> String {
+    private func confirmation(_ build: AppModel.PendingBuild) -> String {
         var text = "\(target). If the build succeeds, it overwrites what is on the board."
         text += missingBackupNote
         if let previous = previousProject, previous != build.project {
@@ -364,11 +414,6 @@ struct BackupView: View {
             }
             .fixedSize()
             .disabled(backups.isEmpty || model.isBusy(device))
-            Button { model.backUp(device, baud: baud) } label: {
-                Label("Back Up", systemImage: "arrow.down.doc")
-            }
-            .disabled(model.isBusy(device))
-            .help("Save the whole flash to a file. Restarts the board.")
             IconButton(title: "Erase the whole flash…", systemImage: "eraser") { erasing = true }
                 .disabled(model.isBusy(device))
         }
@@ -407,6 +452,9 @@ struct OperationView: View {
                     Label("\(operation.title): failed", systemImage: "xmark.octagon.fill").foregroundStyle(.red)
                 }
                 Spacer()
+                IconButton(title: showOutput ? "Hide output" : "Show output", systemImage: "eye",
+                           active: showOutput) { showOutput.toggle() }
+                    .accessibilityValue(showOutput ? "Expanded" : "Collapsed")
                 IconButton(title: "Copy output", systemImage: "doc.on.doc") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(operation.output.joined(separator: "\n"), forType: .string)
@@ -424,21 +472,9 @@ struct OperationView: View {
                     ProgressView().progressViewStyle(.linear)
                 }
             }
-            Button { showOutput.toggle() } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.right")
-                        .font(.caption2.bold())
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(showOutput ? 90 : 0))
-                    Text("OUTPUT").font(.caption.monospaced())
-                }
-                .padding(.vertical, 4)
-                .padding(.trailing, 12)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(showOutput ? "Expanded" : "Collapsed")
             if showOutput {
+                // Edge to edge, across the card's own padding.
+                Divider().padding(.horizontal, -14)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 1) {
                         ForEach(Array(operation.output.enumerated()), id: \.offset) { _, line in
@@ -457,13 +493,25 @@ struct OperationView: View {
         .onChange(of: operation.state, initial: true) { _, state in
             if state == .failed || (state == .succeeded && operation.title == "Identifying") { showOutput = true }
         }
-        .id(ObjectIdentifier(operation))
     }
 }
 
 struct MonitorView: View {
     @Environment(AppModel.self) private var model
     let device: Device
+    /// The height of the page, which is as far as the monitor can be pulled up.
+    let available: CGFloat
+    @AppStorage("monitorOpen") private var open = false
+    @AppStorage("monitorHeight") private var chosenHeight = 320.0
+    /// The height when a drag began.
+    @State private var dragStart: CGFloat?
+
+    static let barHeight: CGFloat = 38
+    private static let smallest: CGFloat = 180
+
+    private var height: CGFloat {
+        open ? min(max(chosenHeight, Self.smallest), max(available, Self.smallest)) : Self.barHeight
+    }
     @State private var input = ""
     @State private var follow = true
     @State private var filter = LogFilter()
@@ -475,22 +523,71 @@ struct MonitorView: View {
         let all = monitor?.log.lines ?? []
         let shown = filter.isActive ? all.filter(filter.matches) : all
         VStack(spacing: 0) {
-            HStack(spacing: 4) {
-                Label("Serial monitor", systemImage: "terminal").font(.headline)
-                if monitor?.connected == true {
-                    Circle().fill(.green).frame(width: 7, height: 7).help("Connected")
-                }
-                if let file = monitor?.recording {
-                    Text("● Recording to \(file.lastPathComponent)")
-                        .font(.caption).foregroundStyle(.red)
-                        .lineLimit(1).truncationMode(.middle)
-                        .help(file.path)
-                }
+            Divider()
+            bar(monitor, shown: shown, all: all)
+            if open {
+                Divider()
+                content(monitor, wanted: wanted, shown: shown, total: all.count)
+            }
+        }
+        .frame(height: height)
+        .background(Color(nsColor: .controlBackgroundColor))
+        // A flash starts the board afresh: show what it says.
+        .onChange(of: model.record(device).lastFlashed) { _, flashed in
+            guard flashed != nil else { return }
+            open = true
+            model.setMonitoring(true, for: device)
+        }
+        // Command-F opens the monitor and puts the cursor in the search field.
+        .background {
+            Button("Find") {
+                open = true
+                DispatchQueue.main.async { searching = true }
+            }
+            .keyboardShortcut("f", modifiers: .command)
+            .hidden()
+        }
+    }
+
+    private func bar(_ monitor: Monitor?, shown: [LogBuffer.Line], all: [LogBuffer.Line]) -> some View {
+        let wanted = monitor?.wanted == true
+        return HStack(spacing: 6) {
+            IconButton(title: open ? "Close the monitor" : "Open the monitor",
+                       systemImage: open ? "chevron.down" : "chevron.up") { open.toggle() }
+            Label("Serial monitor", systemImage: "terminal").font(.headline).fixedSize()
+            if monitor?.connected == true {
+                Circle().fill(.green).frame(width: 7, height: 7).help("Connected")
+            }
+            if let file = monitor?.recording {
+                Text("● Recording to \(file.lastPathComponent)")
+                    .font(.caption).foregroundStyle(.red)
+                    .lineLimit(1).truncationMode(.middle)
+                    .help(file.path)
+            }
+            if open {
                 Spacer()
-                IconButton(title: wanted ? "Stop monitor" : "Start monitor",
-                           systemImage: wanted ? "stop.fill" : "play.fill") {
-                    model.setMonitoring(!wanted, for: device)
+            } else {
+                // Closed, the bar still says what the board said last.
+                let last = monitor?.log.partial.isEmpty == false ? monitor?.log.partial : all.last?.text
+                Text(last ?? "")
+                    .font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 6)
+                let errors = all.count { $0.level == "E" }
+                if errors > 0 {
+                    Text("\(errors) \(errors == 1 ? "error" : "errors")")
+                        .font(.caption.monospacedDigit()).foregroundStyle(.red)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Color.red.opacity(0.12), in: Capsule())
+                        .fixedSize()
                 }
+            }
+            IconButton(title: wanted ? "Stop monitor" : "Start monitor",
+                       systemImage: wanted ? "stop.fill" : "play.fill") {
+                model.setMonitoring(!wanted, for: device)
+            }
+            if open {
                 IconButton(title: monitor?.recording.map { "Stop recording to \($0.lastPathComponent)" }
                            ?? "Record the log to a file…",
                            systemImage: monitor?.recording == nil ? "record.circle" : "stop.circle.fill",
@@ -511,10 +608,39 @@ struct MonitorView: View {
                 }
                 IconButton(title: "Clear log", systemImage: "trash") { monitor?.log.clear() }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            Divider()
-            filterBar(shown: shown.count, of: all.count)
+        }
+        .padding(.horizontal, 12)
+        .frame(height: Self.barHeight - 1)
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { open.toggle() }
+        .gesture(resize)
+        .onHover { inside in
+            if inside { NSCursor.resizeUpDown.push() } else { NSCursor.pop() }
+        }
+    }
+
+    /// Dragging the bar pulls the monitor up or pushes it down, and all the way down closes it.
+    private var resize: some Gesture {
+        DragGesture(minimumDistance: 3, coordinateSpace: .global)
+            .onChanged { drag in
+                let start = dragStart ?? height
+                dragStart = start
+                let wanted = start - drag.translation.height
+                if wanted < Self.smallest / 2 {
+                    open = false
+                    // Opens again as high as it was before this drag.
+                    if start > Self.barHeight { chosenHeight = start }
+                } else if wanted > Self.barHeight + 20 {
+                    open = true
+                    chosenHeight = min(max(wanted, Self.smallest), max(available, Self.smallest))
+                }
+            }
+            .onEnded { _ in dragStart = nil }
+    }
+
+    private func content(_ monitor: Monitor?, wanted: Bool, shown: [LogBuffer.Line], total: Int) -> some View {
+        VStack(spacing: 0) {
+            filterBar(shown: shown.count, of: total)
             Divider()
             ScrollViewReader { proxy in
                 ScrollView {
@@ -530,6 +656,9 @@ struct MonitorView: View {
                     .font(.system(size: 11, design: .monospaced))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
+                }
+                .onAppear {
+                    if follow { proxy.scrollTo("end", anchor: .bottom) }
                 }
                 .onChange(of: monitor?.log.added) {
                     if follow { proxy.scrollTo("end", anchor: .bottom) }
@@ -558,9 +687,6 @@ struct MonitorView: View {
             .padding(.vertical, 6)
             .disabled(monitor?.connected != true)
         }
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(nsColor: .separatorColor)))
     }
 
     private func filterBar(shown: Int, of total: Int) -> some View {
@@ -590,12 +716,6 @@ struct MonitorView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 5)
-        // Command-F puts the cursor in the search field.
-        .background {
-            Button("Find") { searching = true }
-                .keyboardShortcut("f", modifiers: .command)
-                .hidden()
-        }
     }
 
     /// The line with every match of the search marked.

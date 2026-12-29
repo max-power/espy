@@ -32,6 +32,17 @@ final class ESPyCoreTests: XCTestCase {
         try write("build/bootloader/bootloader.bin", Data(count: 1000))
     }
 
+    func testRaspberryPiBoardsAreToldFromItsSerialAdapters() {
+        func device(_ product: Int) -> Device {
+            Device(port: "/dev/cu.x", vendorID: Device.raspberryPiVendorID, productID: product,
+                   usbSerial: nil, productName: "Pico")
+        }
+        XCTAssertTrue(device(0x000A).isRaspberryPi)
+        XCTAssertTrue(device(0x0009).isRaspberryPi)
+        XCTAssertFalse(device(0x000C).isRaspberryPi)
+        XCTAssertEqual(device(0x000A).kind, "Raspberry Pi board")
+    }
+
     func testMACComesFromEspressifSerialNumberOnly() {
         func device(_ vendor: Int, _ serial: String?) -> Device {
             Device(port: "/dev/cu.x", vendorID: vendor, productID: 0x1001, usbSerial: serial, productName: nil)

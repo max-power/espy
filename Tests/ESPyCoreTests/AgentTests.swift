@@ -52,6 +52,18 @@ final class AgentTests: XCTestCase {
         store[board.id] = record
     }
 
+    func testLeavesARaspberryPiBoardAlone() throws {
+        let pico = Device(port: "/dev/cu.test2", vendorID: Device.raspberryPiVendorID, productID: 0x000A,
+                          usbSerial: "415034543833370D", productName: "Pico")
+        let tools = tools([pico])
+
+        XCTAssertTrue(tools.listBoards().contains("not an ESP32"))
+        XCTAssertThrowsError(try tools.flash(board: pico.port, project: project, replacing: nil))
+        XCTAssertThrowsError(try tools.backUp(board: pico.port))
+        XCTAssertThrowsError(try tools.readLog(board: pico.port, seconds: 1, restart: true))
+        XCTAssertTrue(calls.isEmpty)
+    }
+
     func testAsksBeforeReplacingAnotherProjectAndBacksUpFirst() throws {
         remember("clock")
         let tools = tools([board])

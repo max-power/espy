@@ -66,8 +66,10 @@ struct DeviceView: View {
                 ScrollView {
                     VStack(spacing: 14) {
                         BoardCard(device: device)
-                        FlashView(device: device)
-                        BackupView(device: device)
+                        if !device.isRaspberryPi {
+                            FlashView(device: device)
+                            BackupView(device: device)
+                        }
                     }
                     .padding(16)
                     // Room to scroll the last card out from under the progress panel.
@@ -113,6 +115,10 @@ struct DeviceView: View {
 
     @ViewBuilder
     private var actions: some View {
+        if !device.isRaspberryPi { espActions }
+    }
+
+    private var espActions: some View {
         Group {
             Button { model.restart(device) } label: {
                 Label("Restart", systemImage: "arrow.clockwise")

@@ -45,6 +45,8 @@ swift test
 
 - Boards on Espressif's built-in USB are recognised by MAC without being restarted. Boards behind a USB-UART bridge
   are remembered by adapter; **Identify** reads their MAC.
+- Raspberry Pi boards (RP2040, RP2350) are listed as such. Only the serial monitor works for them; ESPy cannot
+  identify, flash or back them up.
 - **Choose Project** takes an ESP-IDF project (or its build folder). **Build** runs `idf.py build` with the
   installation selected in Espressif's installation manager; then **Flash** writes the result.
 - The **Backups** card lists a board's backups with the app each one holds. Name them, restore one, or move one

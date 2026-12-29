@@ -2,7 +2,7 @@ import Foundation
 import IOKit
 import IOKit.serial
 
-/// A USB serial port that might have an ESP32 behind it.
+/// A USB serial port, usually with an ESP32 behind it.
 public struct Device: Identifiable, Hashable {
     public let port: String
     public let vendorID: Int
@@ -19,6 +19,14 @@ public struct Device: Identifiable, Hashable {
     }
 
     public static let espressifVendorID = 0x303A
+    public static let raspberryPiVendorID = 0x2E8A
+    /// The Picoprobe and Debug Probe: serial adapters, which may well have an ESP32 behind them.
+    private static let raspberryPiProbeIDs: Set<Int> = [0x0004, 0x000C]
+
+    /// A Raspberry Pi chip (RP2040 or RP2350) on its own USB. esptool cannot talk to it.
+    public var isRaspberryPi: Bool {
+        vendorID == Self.raspberryPiVendorID && !Self.raspberryPiProbeIDs.contains(productID)
+    }
 
     /// Espressif's built-in USB reports the chip's MAC as its serial number,
     /// so the board can be recognised without talking to (and resetting) it.
@@ -36,6 +44,7 @@ public struct Device: Identifiable, Hashable {
     }
 
     public var kind: String {
+        if isRaspberryPi { return "Raspberry Pi board" }
         switch vendorID {
         case Self.espressifVendorID: return "Espressif USB"
         case 0x10C4: return "CP210x bridge"

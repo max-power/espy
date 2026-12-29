@@ -269,6 +269,10 @@ final class AppModel {
             setPhoto(url, for: device)
             return true
         }
+        guard !device.isRaspberryPi else {
+            errorMessage = "This is not an ESP32, so there is nothing to flash it with."
+            return false
+        }
         guard !isBusy(device) else {
             errorMessage = "Wait until the board is done."
             return false
@@ -686,7 +690,7 @@ final class AppModel {
             errorMessage = "esptool was not found. Install ESP-IDF, or run: brew install esptool"
             return
         }
-        guard !isBusy(device) else { return }
+        guard !device.isRaspberryPi, !isBusy(device) else { return }
         guard let claim = PortClaim(port: device.port) else {
             errorMessage = "An agent is using this board. Try again when it is done."
             return

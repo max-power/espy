@@ -14,6 +14,24 @@ struct BoardCard: View {
     private var record: BoardRecord { model.record(device) }
 
     var body: some View {
+        if device.isRaspberryPi { notESP32 } else { card }
+    }
+
+    private var notESP32: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "cpu").font(.title3).foregroundStyle(.secondary)
+                Text(device.kind).font(.headline)
+                Spacer()
+            }
+            Divider()
+            Text("Not an ESP32, so ESPy cannot identify, flash or back it up. The serial monitor works.")
+                .font(.callout)
+        }
+        .card()
+    }
+
+    private var card: some View {
         HStack(alignment: .top, spacing: 18) {
             if Self.showsPicture {
                 Button { choosing = true } label: { picture }

@@ -27,6 +27,11 @@ public struct AgentTools {
         let store = store
         return devices.map { device in
             let record = store[device.id]
+            if device.isRaspberryPi {
+                return ["\(record.name(for: device))",
+                        "  not an ESP32: only read_log works, without restart",
+                        "  port: \(device.port)"].joined(separator: "\n")
+            }
             var lines = ["\(record.name(for: device))",
                          "  MAC: \(device.mac ?? "unknown (behind a USB-UART bridge)")",
                          "  port: \(device.port)"]
@@ -46,6 +51,7 @@ public struct AgentTools {
 
     public func readLog(board: String, seconds: Double, restart: Bool) throws -> String {
         let device = try find(board)
+        if restart { try requireESP32(device) }
         return try claiming(device) {
             if restart { try esptool(["--port", device.port, "run"], doing: "Restarting the board") }
             let lock = NSLock()
@@ -72,6 +78,7 @@ public struct AgentTools {
 
     public func flash(board: String, project: String?, replacing: String?) throws -> String {
         let device = try find(board)
+        try requireESP32(device)
         let record = store[device.id]
         let name = record.name(for: device)
         guard let chosen = project ?? record.buildFolder else {
@@ -111,10 +118,16 @@ public struct AgentTools {
 
     public func backUp(board: String) throws -> String {
         let device = try find(board)
+        try requireESP32(device)
         return try claiming(device) { try save(device) }
     }
 
     // MARK: Parts
+
+    private func requireESP32(_ device: Device) throws {
+        guard device.isRaspberryPi else { return }
+        throw FlashError("\(store[device.id].name(for: device)) is not an ESP32, so this cannot be done. Nothing was done.")
+    }
 
     private func save(_ device: Device) throws -> String {
         guard let esptool else { throw FlashError("esptool was not found.") }

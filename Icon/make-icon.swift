@@ -116,6 +116,25 @@ func png(_ pixels: Int) -> Data {
     return image.representation(using: .png, properties: [:])!
 }
 
+func title(_ font: NSFont, _ text: Int) -> Data {
+    let name = NSAttributedString(string: "ESPY", attributes: [.font: font, .foregroundColor: color(text)])
+    let (board, margin, gap): (CGFloat, CGFloat, CGFloat) = (128, 8, 30)
+    let width = Int((margin + board + gap + name.size().width + margin).rounded(.up))
+    let height = Int(board + margin * 2)
+    let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+                                 samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                 bytesPerRow: 0, bitsPerPixel: 0)!
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: image)
+    // The icon has room around its board (100 of 1024), which is left outside the picture.
+    let side = board * 1024 / 824
+    readmeIcon.draw(in: NSRect(x: margin - side * 100 / 1024, y: margin - side * 100 / 1024, width: side, height: side))
+    // Capitals centred on the board. `draw(at:)` takes the bottom of the line, below the baseline.
+    let baseline = margin + (board - font.capHeight) / 2
+    name.draw(at: NSPoint(x: margin + board + gap, y: baseline + font.descender))
+    NSGraphicsContext.current = nil
+    return image.representation(using: .png, properties: [:])!
+}
+
 let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 let set = FileManager.default.temporaryDirectory.appendingPathComponent("AppIcon.iconset")
 try? FileManager.default.removeItem(at: set)
@@ -131,8 +150,18 @@ iconutil.arguments = ["-c", "icns", set.path, "-o", folder.appendingPathComponen
 try iconutil.run()
 iconutil.waitUntilExit()
 
-// The README shows the icon beside its title. Taken before the colours change below.
-try png(256).write(to: folder.appendingPathComponent("../docs/icon.png").standardized)
+// The README's title is one picture of the icon and the name: GitHub cannot line up an image with a
+// heading's text. Drawn at twice the size it is shown, with dark text and with light text.
+// Taken before the colours change below.
+// The name is set in Martian Mono Bold (the Nerd Font build). Without it the pictures are left as they are.
+let readmeIcon = NSImage(data: png(512))!
+if let font = NSFont(name: "MartianMonoNF-Bold", size: 84) {
+    for (file, text) in [("title.png", 0x1F2328), ("title-dark.png", 0xE6EDF3)] {
+        try title(font, text).write(to: folder.appendingPathComponent("../docs/" + file).standardized)
+    }
+} else {
+    print("Martian Mono is not installed: docs/title.png and title-dark.png were not redrawn.")
+}
 
 // The names match BoardColor in Sources/ESPy/BoardColor.swift.
 for (name, colors, pins) in [("yellow", (top: 0xF5C324, bottom: 0xC98A00), silver),

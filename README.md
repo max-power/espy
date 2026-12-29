@@ -1,7 +1,7 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="docs/title-dark.png"><img src="docs/title.png" width="205" alt="ESPy"></picture>
 
 > *Espy* (ih-SPY) is an English verb for catching sight of something, especially something far off or partly
-> hidden. It also starts with ESP.
+> hidden.
 
 A small Mac app for ESP32 boards: see what is plugged in, name each board, flash an ESP-IDF build and read its
 serial log. Flashing is done by Espressif's `esptool`, taken from your ESP-IDF installation.

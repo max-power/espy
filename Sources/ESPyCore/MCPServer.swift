@@ -20,7 +20,7 @@ public struct MCPServer {
             return encode(["id": id, "result": [
                 "protocolVersion": parameters["protocolVersion"] as? String ?? "2025-06-18",
                 "capabilities": ["tools": [String: Any]()],
-                "serverInfo": ["name": "espy", "version": "0.2.3"],
+                "serverInfo": ["name": "espy", "version": "0.2.4"],
                 "instructions": "ESP32 boards plugged into this Mac. Call list_boards first. After flashing, "
                     + "check the result with read_log. Build with idf.py; this server does not build.",
             ]])

@@ -413,6 +413,14 @@ struct OperationView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
+                if operation.byAgent {
+                    Text("Agent")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Color.accentColor.opacity(0.16), in: Capsule())
+                        .foregroundStyle(Color.accentColor)
+                        .help("An agent is doing this")
+                }
                 switch operation.state {
                 case .running:
                     Text(operation.title + "…").fontWeight(.medium)
@@ -430,8 +438,11 @@ struct OperationView: View {
                     NSPasteboard.general.setString(operation.output.joined(separator: "\n"), forType: .string)
                 }
                 if operation.state == .running {
-                    Button("Cancel", action: cancel)
-                        .hoverHighlight()
+                    // An agent's job is not ours to stop: a flash cut off halfway can leave the board unbootable.
+                    if !operation.byAgent {
+                        Button("Cancel", action: cancel)
+                            .hoverHighlight()
+                    }
                 } else {
                     IconButton(title: "Close", systemImage: "xmark", action: close)
                 }

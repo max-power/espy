@@ -9,8 +9,9 @@ public struct AgentTools {
     /// `read_flash.py`, which reads flash without the stall in `esptool read-flash`.
     public var backupScript: URL?
     public var baud = 460_800
-    /// Runs a program to its end and returns its exit status and output.
-    public var run: (URL, [String]) throws -> (status: Int32, output: [String]) = Self.runToEnd
+    /// Runs a program to its end and returns its exit status and output. Each line is also handed over as it comes.
+    public var run: (URL, [String], @escaping (String) -> Void) throws
+        -> (status: Int32, output: [String]) = Self.runToEnd
     /// Waits until the app has let go of a port.
     public var waitForPort: (String) throws -> Void = Self.waitUntilFree
 
@@ -52,13 +53,20 @@ public struct AgentTools {
     public func readLog(board: String, seconds: Double, restart: Bool) throws -> String {
         let device = try find(board)
         if restart { try requireESP32(device) }
-        return try claiming(device) {
-            if restart { try esptool(["--port", device.port, "run"], doing: "Restarting the board") }
+        return try claiming(device, "Reading the log") { job in
+            if restart {
+                job.step("Restarting the board")
+                try esptool(["--port", device.port, "run"], doing: "Restarting the board", job: job)
+                job.step("Reading the log")
+            }
             let lock = NSLock()
             var received = Data()
+            var live = LogBuffer()
             let port = try SerialPort(path: device.port, onData: { data in
                 lock.lock()
                 received.append(data)
+                live.append(data)
+                job.show(live.lines.suffix(200).map(\.text))
                 lock.unlock()
             }, onDisconnect: {})
             Thread.sleep(forTimeInterval: min(max(seconds, 1), 60))
@@ -93,13 +101,15 @@ public struct AgentTools {
                              + "first; if they agree, call again with replacing set to \"\(previous!)\".")
         }
 
-        return try claiming(device) {
+        return try claiming(device, "Flashing \(plan.project)") { job in
             var report: [String] = []
             // A board that is about to run something else gets a fresh copy, not just any old one.
             if replaces || backups.list(for: device.id).isEmpty {
-                report.append(try save(device))
+                job.step("Backing up", progress: Esptool.progress(forLine:))
+                report.append(try save(device, job: job))
             }
-            try esptool(plan.esptoolArguments(port: device.port, baud: baud), doing: "Flashing")
+            job.step("Flashing \(plan.project)", progress: plan.progress(forLine:))
+            try esptool(plan.esptoolArguments(port: device.port, baud: baud), doing: "Flashing", job: job)
             // Read again: the app may have renamed the board while esptool ran.
             var store = store
             var record = store[device.id]
@@ -119,7 +129,10 @@ public struct AgentTools {
     public func backUp(board: String) throws -> String {
         let device = try find(board)
         try requireESP32(device)
-        return try claiming(device) { try save(device) }
+        return try claiming(device, "Backing up") { job in
+            job.step("Backing up", progress: Esptool.progress(forLine:))
+            return try save(device, job: job)
+        }
     }
 
     // MARK: Parts
@@ -129,12 +142,12 @@ public struct AgentTools {
         throw FlashError("\(store[device.id].name(for: device)) is not an ESP32, so this cannot be done. Nothing was done.")
     }
 
-    private func save(_ device: Device) throws -> String {
+    private func save(_ device: Device, job: ActivityReporter) throws -> String {
         guard let esptool else { throw FlashError("esptool was not found.") }
         let partial = try backups.newPartialFile(for: device.id)
         defer { try? FileManager.default.removeItem(at: partial) }
         let command = esptool.backupCommand(port: device.port, baud: baud, to: partial, script: backupScript)
-        try check(try run(esptool.executable, command), doing: "Backing up")
+        try check(try run(esptool.executable, command, job.line), doing: "Backing up")
         let firmware = Firmware.inFlash(at: partial)
         let file = try backups.finish(partial)
         var store = store
@@ -146,9 +159,9 @@ public struct AgentTools {
         return "Backed up \(record.name(for: device)) to \(file.path)."
     }
 
-    private func esptool(_ arguments: [String], doing: String) throws {
+    private func esptool(_ arguments: [String], doing: String, job: ActivityReporter) throws {
         guard let esptool else { throw FlashError("esptool was not found.") }
-        try check(try run(esptool.executable, esptool.prefix + arguments), doing: doing)
+        try check(try run(esptool.executable, esptool.prefix + arguments, job.line), doing: doing)
     }
 
     private func check(_ result: (status: Int32, output: [String]), doing: String) throws {
@@ -173,7 +186,9 @@ public struct AgentTools {
         return matches[0]
     }
 
-    private func claiming<Result>(_ device: Device, _ work: () throws -> Result) throws -> Result {
+    /// Holds the port for one job, and reports the job to the app.
+    private func claiming<Result>(_ device: Device, _ title: String,
+                                  _ work: (ActivityReporter) throws -> Result) throws -> Result {
         let locks = folder.appendingPathComponent("locks")
         var claim: PortClaim?
         // The app holds it for an instant now and then, to see whether it is free.
@@ -184,8 +199,16 @@ public struct AgentTools {
         }
         guard let claim else { throw FlashError("ESPY or another agent is busy with this board. Try again later.") }
         defer { withExtendedLifetime(claim) {} }
-        try waitForPort(device.port)
-        return try work()
+        let job = ActivityReporter(port: device.port, locks: locks, title: title)
+        do {
+            try waitForPort(device.port)
+            let result = try work(job)
+            job.finish(.succeeded)
+            return result
+        } catch {
+            job.finish(.failed, error.localizedDescription)
+            throw error
+        }
     }
 
     private func explainingCrashes(_ lines: [String], record: BoardRecord) -> [String] {
@@ -212,7 +235,8 @@ public struct AgentTools {
         return formatter.string(from: date)
     }
 
-    private static func runToEnd(_ executable: URL, _ arguments: [String]) throws -> (status: Int32, output: [String]) {
+    private static func runToEnd(_ executable: URL, _ arguments: [String],
+                                 _ heard: @escaping (String) -> Void) throws -> (status: Int32, output: [String]) {
         let done = DispatchSemaphore(value: 0)
         let lock = NSLock()
         var output: [String] = []
@@ -222,6 +246,7 @@ public struct AgentTools {
             output.append(line)
             if output.count > 200 { output.removeFirst() }
             lock.unlock()
+            heard(line)
         }, completion: {
             status = $0
             done.signal()

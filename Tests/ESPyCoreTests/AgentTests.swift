@@ -28,7 +28,7 @@ final class AgentTests: XCTestCase {
         tools.scan = { devices }
         tools.esptool = Esptool(executable: URL(fileURLWithPath: "/nowhere/esptool"))
         tools.waitForPort = { _ in }
-        tools.run = { [unowned self] _, arguments in
+        tools.run = { [unowned self] _, arguments, _ in
             calls.append(arguments)
             if let failing, arguments.contains(failing) { return (1, ["it broke"]) }
             if arguments.contains("read-flash") {
@@ -50,6 +50,42 @@ final class AgentTests: XCTestCase {
         record.nickname = "Desk"
         record.lastFlashedProject = firmware
         store[board.id] = record
+    }
+
+    func testTellsTheAppWhatItIsDoing() throws {
+        let locks = folder.appendingPathComponent("locks")
+        var tools = tools([board])
+        var during: [AgentActivity] = []
+        tools.run = { [unowned self] _, arguments, heard in
+            if arguments.contains("write-flash") { heard("Writing at 0x00010000 50.0%") }
+            if arguments.contains("read-flash") {
+                try Data(count: 1 << 20).write(to: URL(fileURLWithPath: arguments.last!))
+            }
+            heard("a line of output")
+            during.append(try XCTUnwrap(AgentActivity.read(port: board.port, folder: locks)))
+            return (0, [])
+        }
+
+        _ = try tools.flash(board: board.port, project: project, replacing: nil)
+
+        // The backup first, then the flash: two steps of one job.
+        XCTAssertEqual(during.map(\.title), ["Backing up", "Flashing blink"])
+        XCTAssertEqual(Set(during.map(\.id)).count, 1)
+        XCTAssertEqual(during.map(\.state), [.running, .running])
+        let after = try XCTUnwrap(AgentActivity.read(port: board.port, folder: locks))
+        XCTAssertEqual(after.state, .succeeded)
+        XCTAssertEqual(after.progress, 0.5)
+        XCTAssertFalse(after.output.contains { $0.contains("Writing at") })
+    }
+
+    func testTellsTheAppWhenAJobFails() throws {
+        failing = "read-flash"
+
+        XCTAssertThrowsError(try tools([board]).backUp(board: board.port))
+
+        let after = try XCTUnwrap(AgentActivity.read(port: board.port, folder: folder.appendingPathComponent("locks")))
+        XCTAssertEqual(after.state, .failed)
+        XCTAssertTrue(after.output.contains("it broke"))
     }
 
     func testLeavesARaspberryPiBoardAlone() throws {

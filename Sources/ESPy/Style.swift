@@ -34,6 +34,8 @@ struct IconButton: View {
             Label(title, systemImage: systemImage)
                 .labelStyle(.iconOnly)
                 .foregroundStyle(destructive && hovering && enabled ? Color.red : lit ? Color.accentColor : Color.secondary)
+                // These icons are gray to begin with, so one that cannot be pressed has to be fainter still.
+                .opacity(enabled ? 1 : 0.35)
                 .frame(width: 26, height: 22)
                 .background(lit ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())

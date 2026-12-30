@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 final class Operation {
     enum State: Equatable { case running, succeeded, failed }
 
-    let title: String
+    var title: String
     var state = State.running
     var progress: Double?
     var output: [String] = []
@@ -18,6 +18,9 @@ final class Operation {
     let usesPort: Bool
     /// The folder being built, if this is a build.
     let building: URL?
+    /// Set if an agent is doing this. The app only watches, so it cannot cancel it.
+    @ObservationIgnored private(set) var agentJob: UUID?
+    var byAgent: Bool { agentJob != nil }
     @ObservationIgnored var run: CommandRun?
     /// Keeps the agent server off the port while this runs.
     @ObservationIgnored var claim: PortClaim?
@@ -29,6 +32,27 @@ final class Operation {
         self.title = title
         self.building = building
         usesPort = building == nil
+    }
+
+    init(watching activity: AgentActivity) {
+        title = activity.title
+        building = nil
+        usesPort = true
+        agentJob = activity.id
+        show(activity)
+    }
+
+    /// Takes over what the agent's server says. Only what changed, so that the view rests in between.
+    func show(_ activity: AgentActivity) {
+        let now: State = switch activity.state {
+        case .running: .running
+        case .succeeded: .succeeded
+        case .failed: .failed
+        }
+        if title != activity.title { title = activity.title }
+        if progress != activity.progress { progress = activity.progress }
+        if output != activity.output { output = activity.output }
+        if state != now { state = now }
     }
 
     func receive(_ line: String, handle: @escaping (String) -> Void) {
@@ -162,6 +186,7 @@ final class AppModel {
     }
 
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var agentTimer: Timer?
     @ObservationIgnored private let notifier = Notifier()
 
     init() {
@@ -170,6 +195,8 @@ final class AppModel {
         }
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.refresh() }
+        // More often than that, so that an agent's progress moves smoothly.
+        agentTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in self?.followAgents() }
     }
 
     var selectedDevice: Device? { devices.first { $0.id == selection } }
@@ -191,6 +218,7 @@ final class AppModel {
             found.forEach(recallFlashSize)
         }
         if selectedDevice == nil, let first = devices.first { selection = first.id }
+        followAgents()
 
         for (id, monitor) in monitors where monitor.wanted {
             let device = devices.first { $0.id == id }
@@ -205,6 +233,35 @@ final class AppModel {
                     connect(monitor, to: device, quietly: true)
                 }
             }
+        }
+    }
+
+    /// Mirrors what an agent does with a board in that board's progress card. While it runs, the board counts
+    /// as busy, which grays out everything that would get in its way.
+    private func followAgents() {
+        for device in devices {
+            let current = operations[device.id]
+            // Our own job holds the port, so no agent can be at work.
+            if let current, current.state == .running, !current.byAgent { continue }
+            guard var activity = AgentActivity.read(port: device.port) else { continue }
+            // A server that was stopped halfway leaves its file saying "running", with the port free.
+            if activity.state == .running, PortClaim(port: device.port) != nil {
+                activity = AgentActivity.read(port: device.port) ?? activity
+                if activity.state == .running {
+                    activity.state = .failed
+                    activity.output.append("The agent's server stopped before it finished.")
+                }
+            }
+            if let current, current.agentJob == activity.id {
+                if current.state == .running { current.show(activity) }
+            } else if activity.state == .running {
+                // A new job. One that ended before we saw it is left alone, as is a card that was closed.
+                operations[device.id] = Operation(watching: activity)
+            }
+        }
+        // An unplugged board takes its job with it.
+        for (id, operation) in operations where operation.byAgent && !devices.contains(where: { $0.id == id }) {
+            operations[id] = nil
         }
     }
 
@@ -509,7 +566,11 @@ final class AppModel {
 
     func isBusy(_ device: Device) -> Bool { operations[device.id]?.state == .running }
 
-    private func isUsingPort(_ device: Device) -> Bool { isBusy(device) && operations[device.id]?.usesPort == true }
+    /// Whether our own job has the port. An agent's job is seen through the port's lock instead.
+    private func isUsingPort(_ device: Device) -> Bool {
+        guard let operation = operations[device.id] else { return false }
+        return operation.state == .running && operation.usesPort && !operation.byAgent
+    }
 
     func flash(_ plan: FlashPlan, to device: Device, baud: Int) {
         guard !isBuilding(plan.buildFolder) else {

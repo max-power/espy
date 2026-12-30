@@ -131,6 +131,10 @@ Disconnecting takes ESPY's tools away, but an agent with a terminal can still ru
 
 You don't need to disconnect to use a board yourself: ESPY's serial monitor pauses while an agent uses it and reconnects afterwards. If ESPY keeps saying an agent is using a board, end that agent's session. Don't do that during a flash, which would leave the board half written.
 
+While an agent works on a board, ESPY shows the job with its progress and output, and grays out the buttons that
+would get in its way. There is no Cancel for an agent's job. This covers only what goes through ESPY's tools: an agent
+that runs `idf.py` or `esptool` itself is not shown.
+
 ### What an agent can do
 
 - **list_boards:** names, MAC addresses, ports, what each board runs and its backups

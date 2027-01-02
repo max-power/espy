@@ -1,3 +1,4 @@
 .build/
 ESPY.app/
 .DS_Store
+dist/

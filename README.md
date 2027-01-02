@@ -4,9 +4,29 @@
 > hidden.
 
 A small Mac app for ESP32 boards: see what is plugged in, name each board, flash an ESP-IDF build and read its
-serial log. Flashing is done by Espressif's `esptool`, taken from your ESP-IDF installation.
+serial log.
 
 ![ESPY showing a connected board: its details, project, backups and serial monitor](docs/screenshot.png)
+
+## Features
+
+- **Boards:** see what is plugged in, name each one, and see its chip and the firmware it runs.
+- **Build and flash:** choose an ESP-IDF project, then build, flash, or both in one step. You can also write a
+  downloaded full (“merged”) `.bin`, such as a firmware release. Folders and `.bin` files can be dropped onto a board.
+- **Backups:** save a board's whole flash, restore it later, or erase the board.
+- **Serial monitor:** search, show only warnings or errors, copy, or record to a file. Crash backtraces are decoded
+  to functions and line numbers.
+- **Notifications:** for a finished build, flash, backup or restore, if you are in another app.
+- **Coding agents:** an [MCP server](#coding-agents) lets them work with your boards, and ESPY shows what they do.
+
+### Good to know
+
+- **Identify** reads a board's chip and firmware, which restarts it. Boards on Espressif's built-in USB are
+  recognised without that; boards behind a USB-UART bridge are remembered by adapter until identified.
+- Raspberry Pi boards (RP2040, RP2350) are listed, but only the serial monitor works for them.
+- Backups contain everything on the board, including any passwords. They are kept with the board names in
+  `~/Library/Application Support/ESPy/`.
+- Flash encryption is not supported.
 
 ## Requirements
 
@@ -23,13 +43,6 @@ brew install --cask max-power/tap/espy
 This puts ESPY, signed and notarized, in `/Applications` and installs `esptool` with it. `brew upgrade` updates it.
 The same app is a zip on the [releases page](https://github.com/max-power/espy/releases); without Homebrew you need
 `esptool` or ESP-IDF yourself.
-
-Coming from 0.2.4 or earlier, which Homebrew built from source: move the old app in `/Applications` to the Trash and
-remove the formula, then install as above. Board names, backups and settings carry over.
-
-```bash
-brew uninstall --formula --force espy
-```
 
 ## Build from source
 
@@ -51,37 +64,8 @@ To run the tests:
 swift test
 ```
 
-- Boards on Espressif's built-in USB are recognised by MAC without being restarted. Boards behind a USB-UART bridge
-  are remembered by adapter; **Identify** reads their MAC.
-- Raspberry Pi boards (RP2040, RP2350) are listed as such. Only the serial monitor works for them; ESPY cannot
-  identify, flash or back them up.
-- **Choose Project** takes an ESP-IDF project (or its build folder). **Build** runs `idf.py build` with the
-  installation selected in Espressif's installation manager; then **Flash** writes the result.
-- The **Backups** card lists a board's backups with the app each one holds. Name them, restore one, or move one
-  to the Trash. Deleted backups stay readable there until you empty it.
-- The **board card** shows the chip and the project and version the board runs. **Identify** reads them from the
-  board, which restarts it. Backups, restores and flashes from the app update them too.
-- The **file button** on the project card writes a downloaded full (“merged”) `.bin`, such as a firmware release, after checking that it is
-  one and which chip it is for. App-only images are refused.
-- The eraser in the Backups card **erases** the whole flash, taking a backup first if you like.
-- **Drop** a project folder or a `.bin` on a board's page to use it.
-- The **record** button in the monitor writes the log to a file, with times, until you stop it. The Mac does not
-  idle-sleep while recording.
-- **Build & Flash** asks once, builds, and flashes only if the build succeeds. Cancelling the build stops both.
-- **Crashes are decoded** in the monitor: under a backtrace it adds functions, files and line numbers from the
-  board's chosen project. It checks that the build is the one running, and says so if not.
-- The serial monitor has a **search** field (⌘F) and can show only **warnings** or **errors**. Errors include a
-  crash's backtrace lines. **Copy** takes just the lines shown.
-- A **notification** says when a build, flash, backup or restore is done, if another app is in front. macOS asks
-  for permission the first time.
-- **Back Up** saves a board's whole flash (settings and any passwords included) under
-  `~/Library/Application Support/ESPy/Backups/`; **Restore** writes one back to the same board.
-  The reading is done by `Scripts/read_flash.py`: `esptool read-flash` can stall on built-in USB, depending on
-  what is in the flash.
-- Board names and last-flashed projects are in `~/Library/Application Support/ESPy/boards.json`.
-- Flash encryption is not supported.
-- The icon is drawn by `Icon/make-icon.swift`; run `swift Icon/make-icon.swift` after changing it.
-  The About window offers other board colors, which also change the Dock icon while ESPY runs.
+`Scripts/read_flash.py` reads the flash for backups, because `esptool read-flash` can stall on built-in USB.
+After changing `Icon/make-icon.swift`, run it with `swift` to redraw the icon.
 
 ## Coding agents
 

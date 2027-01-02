@@ -46,10 +46,7 @@ if [ "${1:-}" = "--install" ]; then
     # Only ever replace an earlier copy of this app.
     if [ -e "$installed" ]; then
         id=$(defaults read "$installed/Contents/Info" CFBundleIdentifier 2>/dev/null || true)
-        case "$id" in
-            io.github.max-power.espy | local.espy) ;; # local.espy was the ID up to 0.2.4
-            *) echo "$installed is something else; not replacing it." >&2; exit 1 ;;
-        esac
+        [ "$id" = io.github.max-power.espy ] || { echo "$installed is something else; not replacing it." >&2; exit 1; }
         rm -rf "$installed"
     fi
     ditto "$app" "$installed"

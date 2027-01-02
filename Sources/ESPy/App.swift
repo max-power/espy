@@ -1,8 +1,11 @@
+import ESPyCore
 import SwiftUI
 
 @main
 struct ESPyApp: App {
     @State private var model = AppModel()
+
+    init() { EarlierSettings.adopt() }
 
     var body: some Scene {
         Window("ESPY", id: "main") {

@@ -10,28 +10,30 @@ serial log. Flashing is done by Espressif's `esptool`, taken from your ESP-IDF i
 
 ## Requirements
 
-- macOS 14 or later
-- Xcode 26 or later to build the app. The command line tools alone are not enough.
+- A Mac with Apple silicon, running macOS 14 or later
 - ESP-IDF, installed with Espressif's installation manager, to build firmware. Flashing and backups use its
   `esptool`, or one installed with Homebrew.
 
 ## Install with Homebrew
 
 ```bash
-brew install max-power/tap/espy
+brew install --cask max-power/tap/espy
 ```
 
-This builds ESPY from source and installs `esptool` with it. Then put the app in `/Applications` (run the same
-again after an upgrade):
+This puts ESPY, signed and notarized, in `/Applications` and installs `esptool` with it. `brew upgrade` updates it.
+The same app is a zip on the [releases page](https://github.com/max-power/espy/releases); without Homebrew you need
+`esptool` or ESP-IDF yourself.
+
+Coming from 0.2.4 or earlier, which Homebrew built from source: move the old app in `/Applications` to the Trash and
+remove the formula, then install as above. Board names, backups and settings carry over.
 
 ```bash
-ditto "$(brew --prefix espy)/ESPY.app" /Applications/ESPY.app
+brew uninstall --formula --force espy
 ```
 
-Coming from 0.2.2 or earlier, move the old `ESPy.app` in `/Applications` to the Trash first. Otherwise the copy
-keeps its old name and icon.
-
 ## Build from source
+
+This needs Xcode 26 or later; the command line tools alone are not enough.
 
 ```bash
 ./bundle.sh && open "ESPY.app"
@@ -83,7 +85,7 @@ swift test
 
 ## Coding agents
 
-The app includes an MCP server, so an agent such as Claude Code can work with your boards. Put ESPY in `/Applications` first (`./bundle.sh --install`).
+The app includes an MCP server, so an agent such as Claude Code can work with your boards. ESPY needs to be in `/Applications` (Homebrew puts it there; from source, use `./bundle.sh --install`).
 
 The same steps are in the app under **Help → Connecting Coding Agents**.
 

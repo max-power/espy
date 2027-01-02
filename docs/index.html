@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en" data-board="green">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESPY: a Mac app for ESP32 boards</title>
+<meta name="description" content="See the ESP32 boards plugged into your Mac, name them, flash them, back them up and read their logs. Free and open source.">
+<meta property="og:title" content="ESPY: a Mac app for ESP32 boards">
+<meta property="og:description" content="Flash, back up and monitor the boards plugged into your Mac.">
+<meta property="og:image" content="https://max-power.github.io/espy/screenshot.png">
+<meta property="og:url" content="https://max-power.github.io/espy/">
+<meta property="og:type" content="website">
+<link rel="icon" id="favicon" href="data:,">
+<style>
+  /* Board colours and pin metals are the ones Icon/make-icon.swift draws. */
+  :root {
+    --board-top: #23845a; --board-bottom: #0e4a31; --silk: #ffffff; --silk-soft: #d6eadf;
+    --pad-light: #ffe29a; --pad-dark: #d9a441; --ring: #e8be5c;
+    --ground: #ffffff; --ink: #171a1f; --ink-soft: #565d68; --rule: #e3e6ea; --code: #f1f3f5; --link: #17663f;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  :root[data-board="yellow"] { --board-top: #f5c324; --board-bottom: #c98a00; --silk: #17191e; --silk-soft: #2e2608;
+    --pad-light: #ffffff; --pad-dark: #b4bac4; --ring: #eef0f3; }
+  :root[data-board="red"] { --board-top: #c8392f; --board-bottom: #7c1c18; --silk-soft: #ffdeda; }
+  :root[data-board="blue"] { --board-top: #2a6fc0; --board-bottom: #123a73; --silk-soft: #dbe8f8; }
+  :root[data-board="black"] { --board-top: #2a2d34; --board-bottom: #101216; --silk-soft: #c9ced8; }
+  :root[data-board="white"] { --board-top: #ffffff; --board-bottom: #dde0e6; --silk: #17191e; --silk-soft: #414751;
+    --pad-light: #f6cd6b; --pad-dark: #bd8626; --ring: #d29d38; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ground: #131519; --ink: #e9ecf1; --ink-soft: #a2a9b5; --rule: #2a2e36; --code: #1d2026; --link: #6fd3a0; }
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink);
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  a { color: var(--link); text-underline-offset: 0.18em; }
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+  .wrap { width: min(1060px, 100% - 48px); margin-inline: auto; }
+
+  /* The top of the page is a circuit board, with the app icon's chip and mounting holes. */
+  .board { position: relative; color: var(--silk);
+    background: linear-gradient(var(--board-top), var(--board-bottom));
+    padding: 72px 0 300px; }
+  .board a { color: var(--silk); }
+  .board :focus-visible { outline-color: var(--silk); }
+  .hole { position: absolute; width: 34px; height: 34px; border-radius: 50%;
+    background: radial-gradient(circle, rgb(10 12 16 / 85%) 0 8px, var(--ring) 9px); }
+  .hole.tl { top: 20px; left: 20px; } .hole.tr { top: 20px; right: 20px; }
+  .hole.bl { bottom: 20px; left: 20px; } .hole.br { bottom: 20px; right: 20px; }
+
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 56px; align-items: center; }
+  h1 { margin: 0 0 28px; line-height: 0; }
+  h1 svg { width: min(340px, 100%); height: auto; fill: currentColor; }
+  .lead { margin: 0 0 16px; font-size: clamp(1.6rem, 3.4vw, 2.3rem); line-height: 1.18; font-weight: 700;
+    letter-spacing: -0.015em; text-wrap: balance; }
+  .intro { margin: 0 0 32px; max-width: 34em; color: var(--silk-soft); }
+  .chip { width: 100%; height: auto; display: block; }
+
+  .command { display: flex; align-items: stretch; max-width: 100%; width: fit-content; border-radius: 10px;
+    background: #111318; color: #f2f4f7; overflow: hidden; border: 1px solid #2c3038; }
+  .command code { padding: 13px 16px; font: 15px/1.5 var(--mono); min-width: 0; overflow-wrap: anywhere; }
+  .command code::before { content: "$ "; color: #8c94a3; user-select: none; }
+  .command button { flex: none; min-width: 78px; border: 0; border-left: 1px solid #2c3038; background: none;
+    color: inherit; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .command button:hover { background: #232730; }
+  .command button:focus-visible { outline-offset: -4px; outline-color: #fff; }
+  .also { margin: 14px 0 0; color: var(--silk-soft); font-size: 0.95rem; }
+
+  .colors { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 36px; }
+  .colors span { font-size: 0.95rem; color: var(--silk-soft); }
+  .colors div { display: flex; gap: 12px; }
+  .colors input { appearance: none; margin: 0; width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
+    background: var(--swatch); box-shadow: 0 0 0 1px rgb(0 0 0 / 35%), inset 0 0 0 1px rgb(255 255 255 / 30%); }
+  .colors input:checked { box-shadow: 0 0 0 2px var(--board-top), 0 0 0 4px var(--silk); }
+
+  /* On narrower pages the screenshot would cut across the lower two holes. */
+  @media (max-width: 1180px) { .hole.bl, .hole.br { display: none; } }
+
+  .shot { position: relative; margin-top: -290px; }
+  .shot img { display: block; width: 100%; height: auto; }
+  /* The picture has room for its shadow below the window. */
+  .shot + section { padding-top: 24px; }
+
+  section { padding: 72px 0 0; }
+  h2 { margin: 0 0 28px; font-size: 1.75rem; letter-spacing: -0.01em; line-height: 1.2; text-wrap: balance; }
+  h3 { margin: 0 0 4px; font-size: 1.05rem; }
+  p { margin: 0 0 14px; max-width: 36em; }
+  .features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 56px; margin: 0; }
+  .features p { color: var(--ink-soft); margin: 0; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+  ul { margin: 0; padding-left: 1.2em; max-width: 36em; }
+  li { margin-bottom: 8px; }
+  footer { margin-top: 88px; padding: 28px 0 40px; border-top: 1px solid var(--rule); color: var(--ink-soft); font-size: 0.9rem; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 24px; margin-bottom: 14px; }
+
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+    .chip { order: -1; width: 150px; margin-top: 8px; }
+    .board { padding-bottom: 150px; }
+    .shot { margin-top: -130px; }
+    .features, .split { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  }
+  @media (max-width: 520px) {
+    .wrap { width: calc(100% - 32px); }
+    .command { width: 100%; }
+    .command code { flex: 1; font-size: 13px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .board, .hole { transition: background-color 0.3s, color 0.3s; }
+  }
+</style>
+</head>
+<body>
+
+<header class="board">
+  <span class="hole tl"></span><span class="hole tr"></span><span class="hole bl"></span><span class="hole br"></span>
+  <div class="wrap hero">
+    <div>
+      <h1 aria-label="ESPY"><svg viewBox="11.2 -81.9 266.8 83.8" aria-hidden="true"><path d="M11.2 -80.0L62.9 -80.0L62.9 -65.8L27.4 -65.8L27.4 -46.8L57.9 -46.8L57.9 -33.1L27.4 -33.1L27.4 -14.2L61.9 -14.2L61.9 0.0L11.2 0.0ZM92.5 -21.7Q93.9 -17.3 97.2 -15.1Q100.6 -12.8 105.8 -12.8Q111.4 -12.8 114.6 -15.5Q117.8 -18.1 117.8 -22.7Q117.8 -26.1 115.6 -28.3Q113.3 -30.5 109.3 -31.1L99.4 -32.6Q88.8 -34.2 83.2 -40.5Q77.6 -46.7 77.6 -56.7Q77.6 -64.4 81.0 -70.1Q84.5 -75.8 90.9 -78.9Q97.3 -81.9 106.0 -81.9Q119.1 -81.9 126.8 -75.2Q134.5 -68.4 135.2 -56.3L120.0 -56.3Q118.6 -61.6 115.1 -64.4Q111.6 -67.2 106.1 -67.2Q100.2 -67.2 96.8 -64.5Q93.5 -61.8 93.5 -57.1Q93.5 -53.8 95.8 -51.6Q98.0 -49.3 102.0 -48.7L111.8 -47.2Q122.4 -45.6 128.1 -39.4Q133.7 -33.1 133.7 -23.2Q133.7 -15.6 130.3 -9.9Q126.9 -4.2 120.6 -1.2Q114.2 1.9 105.7 1.9Q92.7 1.9 85.1 -4.4Q77.5 -10.6 76.7 -21.7L92.5 -21.7ZM149.5 -80.0L179.6 -80.0Q187.7 -80.0 193.8 -77.0Q199.9 -73.9 203.2 -68.2Q206.6 -62.6 206.6 -55.1Q206.6 -47.8 203.3 -42.3Q200.0 -36.8 193.8 -33.9Q187.7 -30.9 179.6 -30.9L165.8 -30.9L165.8 0.0L149.5 0.0ZM179.7 -45.5Q184.7 -45.5 187.6 -48.1Q190.4 -50.6 190.4 -55.1Q190.4 -59.6 187.6 -62.2Q184.7 -64.7 179.7 -64.7L165.8 -64.7L165.8 -45.5ZM243.7 -51.6L244.8 -45.0L246.5 -45.0L247.6 -51.6L261.7 -80.0L278.0 -80.0L253.3 -31.0L253.3 0.0L237.0 0.0L237.0 -31.0L212.4 -80.0L229.8 -80.0Z"/></svg></h1>
+      <p class="lead">See your ESP32 boards. Flash them, back them up, read their logs.</p>
+      <p class="intro">ESPY is a small Mac app that lists what is plugged in, remembers each board by name and does the
+        everyday jobs, so you don't have to look up ports and commands.</p>
+      <div class="command">
+        <code>brew install --cask max-power/tap/espy</code>
+        <button type="button">Copy</button>
+      </div>
+      <p class="also">Free and open source, for Apple silicon and macOS 14 or later.
+        <a href="https://github.com/max-power/espy/releases/latest">Download the zip</a> if you don't use Homebrew.</p>
+      <div class="colors" role="radiogroup" aria-labelledby="colors-label">
+        <span id="colors-label">Board color</span>
+        <div>
+          <input type="radio" name="board" value="green" aria-label="Green" style="--swatch:#23845a" checked>
+          <input type="radio" name="board" value="yellow" aria-label="Yellow" style="--swatch:#f5c324">
+          <input type="radio" name="board" value="red" aria-label="Red" style="--swatch:#c8392f">
+          <input type="radio" name="board" value="blue" aria-label="Blue" style="--swatch:#2a6fc0">
+          <input type="radio" name="board" value="black" aria-label="Black" style="--swatch:#17191e">
+          <input type="radio" name="board" value="white" aria-label="White" style="--swatch:#ffffff">
+        </div>
+      </div>
+    </div>
+
+    <svg class="chip" viewBox="206 206 612 632" aria-hidden="true">
+      <defs>
+        <linearGradient id="pad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" style="stop-color: var(--pad-light)"/><stop offset="1" style="stop-color: var(--pad-dark)"/>
+        </linearGradient>
+        <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2c3350"/><stop offset="1" stop-color="#11152a"/>
+        </linearGradient>
+        <linearGradient id="bolt" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffe45c"/><stop offset="1" stop-color="#ff9f1a"/>
+        </linearGradient>
+        <filter id="drop" x="-30%" y="-30%" width="160%" height="170%">
+          <feDropShadow dx="0" dy="24" stdDeviation="20" flood-opacity="0.5"/>
+        </filter>
+      </defs>
+      <g fill="url(#pad)">
+        <rect x="362" y="226" width="42" height="80" rx="14"/><rect x="448" y="226" width="42" height="80" rx="14"/>
+        <rect x="534" y="226" width="42" height="80" rx="14"/><rect x="620" y="226" width="42" height="80" rx="14"/>
+        <rect x="362" y="718" width="42" height="80" rx="14"/><rect x="448" y="718" width="42" height="80" rx="14"/>
+        <rect x="534" y="718" width="42" height="80" rx="14"/><rect x="620" y="718" width="42" height="80" rx="14"/>
+        <rect x="226" y="362" width="80" height="42" rx="14"/><rect x="226" y="448" width="80" height="42" rx="14"/>
+        <rect x="226" y="534" width="80" height="42" rx="14"/><rect x="226" y="620" width="80" height="42" rx="14"/>
+        <rect x="718" y="362" width="80" height="42" rx="14"/><rect x="718" y="448" width="80" height="42" rx="14"/>
+        <rect x="718" y="534" width="80" height="42" rx="14"/><rect x="718" y="620" width="80" height="42" rx="14"/>
+      </g>
+      <path d="M742.0 512.0L741.8 589.3L741.2 613.9L740.2 631.6L738.8 645.9L737.0 658.1L734.8 668.6L732.2 678.0L729.1 686.3L725.6 693.8L721.7 700.6L717.2 706.7L712.2 712.2L706.7 717.2L700.6 721.7L693.8 725.6L686.3 729.1L678.0 732.2L668.6 734.8L658.1 737.0L645.9 738.8L631.6 740.2L613.9 741.2L589.3 741.8L512.0 742.0L434.7 741.8L410.1 741.2L392.4 740.2L378.1 738.8L365.9 737.0L355.4 734.8L346.0 732.2L337.7 729.1L330.2 725.6L323.4 721.7L317.3 717.2L311.8 712.2L306.8 706.7L302.3 700.6L298.4 693.8L294.9 686.3L291.8 678.0L289.2 668.6L287.0 658.1L285.2 645.9L283.8 631.6L282.8 613.9L282.2 589.3L282.0 512.0L282.2 434.7L282.8 410.1L283.8 392.4L285.2 378.1L287.0 365.9L289.2 355.4L291.8 346.0L294.9 337.7L298.4 330.2L302.3 323.4L306.8 317.3L311.8 311.8L317.3 306.8L323.4 302.3L330.2 298.4L337.7 294.9L346.0 291.8L355.4 289.2L365.9 287.0L378.1 285.2L392.4 283.8L410.1 282.8L434.7 282.2L512.0 282.0L589.3 282.2L613.9 282.8L631.6 283.8L645.9 285.2L658.1 287.0L668.6 289.2L678.0 291.8L686.3 294.9L693.8 298.4L700.6 302.3L706.7 306.8L712.2 311.8L717.2 317.3L721.7 323.4L725.6 330.2L729.1 337.7L732.2 346.0L734.8 355.4L737.0 365.9L738.8 378.1L740.2 392.4L741.2 410.1L741.8 434.7Z" fill="url(#body)" stroke="rgb(255 255 255 / 0.14)" stroke-width="4" filter="url(#drop)"/>
+      <path d="M560 342L392 538H500L462 682L634 476H522Z" fill="url(#bolt)"/>
+    </svg>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="shot">
+    <img src="screenshot.png" width="2144" height="1864"
+         alt="ESPY showing a connected ESP32-S3 board: chip details, the project to flash, two backups and the serial monitor">
+  </div>
+
+  <section>
+    <h2>What it does</h2>
+    <div class="features">
+      <div><h3>Knows your boards</h3>
+        <p>See what is plugged in, give each board a name, and check its chip and the firmware it runs.</p></div>
+      <div><h3>Builds and flashes</h3>
+        <p>Choose an ESP-IDF project, then build, flash or both in one step. A downloaded merged <code>.bin</code> works too.</p></div>
+      <div><h3>Backs up and restores</h3>
+        <p>Save a board's whole flash before you try something, and put it back if you don't like the result.</p></div>
+      <div><h3>Reads the serial log</h3>
+        <p>Search it, show only warnings or errors, or record it to a file. Crashes are decoded to functions and line numbers.</p></div>
+      <div><h3>Tells you when it's done</h3>
+        <p>A notification arrives when a build, flash, backup or restore finishes while you're in another app.</p></div>
+      <div><h3>Lets you drop things on it</h3>
+        <p>Drag a project folder or a <code>.bin</code> file onto a board to use it there.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Your coding agent can use the board too</h2>
+    <p>The app includes an MCP server. An agent such as Claude Code can list your boards, read their logs, back them
+      up and flash them. While it works, ESPY shows the job with its progress and output, and grays out the buttons
+      that would get in its way.</p>
+    <p>To connect Claude Code:</p>
+    <div class="command">
+      <code>claude mcp add --scope user espy -- /Applications/ESPY.app/Contents/MacOS/espy-mcp</code>
+      <button type="button">Copy</button>
+    </div>
+  </section>
+
+  <section class="split">
+    <div>
+      <h2>Before you install</h2>
+      <ul>
+        <li>You need a Mac with Apple silicon and macOS 14 or later.</li>
+        <li>Building firmware needs Espressif's ESP-IDF. Flashing and backups only need <code>esptool</code>, which
+          Homebrew installs with ESPY.</li>
+        <li>Raspberry Pi boards (RP2040, RP2350) show up, but only the serial monitor works for them.</li>
+        <li>Flash encryption is not supported.</li>
+        <li>A backup holds everything on the board, including any passwords saved there.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Install it</h2>
+      <p>With Homebrew:</p>
+      <div class="command">
+        <code>brew install --cask max-power/tap/espy</code>
+        <button type="button">Copy</button>
+      </div>
+      <p style="margin-top: 14px">Or <a href="https://github.com/max-power/espy/releases/latest">download the zip</a>,
+        signed and notarized. Without Homebrew you need <code>esptool</code> or ESP-IDF yourself.</p>
+    </div>
+  </section>
+
+  <footer>
+    <nav>
+      <a href="https://github.com/max-power/espy">Source on GitHub</a>
+      <a href="https://github.com/max-power/espy/releases">Releases</a>
+      <a href="https://github.com/max-power/espy/blob/main/LICENSE">MIT license</a>
+    </nav>
+    <p>ESPY is an independent project, not made or endorsed by Espressif. ESP32 is a trademark of Espressif Systems.</p>
+  </footer>
+</main>
+
+<script>
+  // The page's board takes the chosen colour, and so does the tab icon, as the app's Dock icon does.
+  const root = document.documentElement;
+  const radios = document.querySelectorAll('input[name="board"]');
+  function paint(color) {
+    root.dataset.board = color;
+    const css = getComputedStyle(root);
+    const value = name => css.getPropertyValue(name).trim();
+    const holes = [[218, 218], [806, 218], [218, 806], [806, 806]]
+      .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="40" fill="${value('--ring')}"/>`).join('');
+    const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824">` +
+      `<rect x="100" y="100" width="824" height="824" rx="185" fill="${value('--board-top')}"/>${holes}` +
+      `<rect x="282" y="282" width="460" height="460" rx="110" fill="#1c2139"/>` +
+      `<path d="M560 342L392 538H500L462 682L634 476H522Z" fill="#ffc22e"/></svg>`;
+    document.getElementById('favicon').href = 'data:image/svg+xml,' + encodeURIComponent(icon);
+  }
+  let saved;
+  try { saved = localStorage.getItem('board'); } catch {}
+  for (const radio of radios) {
+    if (radio.value === saved) radio.checked = true;
+    radio.addEventListener('change', () => {
+      paint(radio.value);
+      try { localStorage.setItem('board', radio.value); } catch {}
+    });
+  }
+  paint(document.querySelector('input[name="board"]:checked').value);
+
+  for (const button of document.querySelectorAll('.command button')) {
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(button.previousElementSibling.textContent);
+        button.textContent = 'Copied';
+      } catch {
+        // No clipboard access: select the command so that ⌘C copies it.
+        getSelection().selectAllChildren(button.previousElementSibling);
+        button.textContent = 'Press ⌘C';
+      }
+      setTimeout(() => { button.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>
